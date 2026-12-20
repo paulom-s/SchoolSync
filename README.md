@@ -1,5 +1,9 @@
 # SchoolSync
 
+> 🚧 **Under active development — experimental project**
+>
+> ⚠️ SchoolSync is not production-ready. Bugs, incomplete features, and potential security or privacy issues may occur. Use with caution, keep backups of important documents, and avoid using sensitive data until the project has been properly tested.
+
 SchoolSync is a personal course management and learning platform powered by Google Drive. It brings school documents, course photos and search tools together in a simple web interface.
 
 [Open SchoolSync](https://paulom-s.github.io/SchoolSync/)
