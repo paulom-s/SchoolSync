@@ -10,10 +10,6 @@ A personal school library for browsing, importing, organizing and searching cour
 - PDF.js for integrated PDF viewing and text extraction; IndexedDB for a private local incremental search index.
 - ChatGPT processes imports on demand in a dedicated conversation, not through an automated daily task or website AI API.
 
-## Drive organization
-Preserve the existing SchoolSync hierarchy: school year, subjects and chapters, generally with separate course, exercise and assessment PDFs. Respect exceptions such as French, DNL and the physics/SVT subdivision of scientific education. Do not reorganize existing files.
-Use SchoolSync/__system/__index to locate documents. For document creation or modification, consult __system/__global_instructions and relevant subject __instructions, __system/__course_instructions and __system/__formatting_instructions as needed. The current personal-only project scope supersedes obsolete collaboration instructions.
-
 ## Features and roadmap
 
 ### 1. Library and authentication
