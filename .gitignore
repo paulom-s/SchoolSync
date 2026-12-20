@@ -1,4 +1,17 @@
+# Environment variables
 .env
 .env.*
+
+# Google OAuth credentials
+client_secret*.json
+credentials.json
+token.json
+
+# Dependencies and caches
 __pycache__/
 node_modules/
+*.pyc
+
+# Local temporary files
+*.log
+*.tmp
