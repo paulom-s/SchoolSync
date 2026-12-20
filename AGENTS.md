@@ -13,13 +13,10 @@
 - Do not commit, push or deploy unless requested. Preserve existing local changes.
 
 ## Architecture and security
+- Focus on software development. Do not directly modify the user's Google Drive or school documents.
 - Static GitHub Pages site using native HTML, CSS and JavaScript. No backend, paid API or external database without approval.
-- Google Drive is the private source of school documents. Use the designated school/professional Google account, not the personal account.
-- Preserve the existing Drive hierarchy. No multi-user synchronization.
 - Use Google Identity Services and Drive API with the minimum practical permissions. Keep access tokens in memory; handle expiry and errors. Never embed client secrets, private credentials, school documents or personal data in this public repository.
 - Do not expose private Drive content through public hosting or public logs. Treat locally cached document text as private.
-- For school document processing, consult the Drive index for reading; for creation or modification consult global instructions and only relevant subject/course/format instructions. If inaccessible, report the blocker rather than guessing.
-- Do not delete or overwrite source imports before verifying successful processing.
 
 ## Local development
 Run `python3 -m http.server 8000` from the repository root and open localhost:8000. Use targeted browser checks for affected features. Google authentication requires an authorized account and origin; do not assume it can be tested in a cloud environment.
