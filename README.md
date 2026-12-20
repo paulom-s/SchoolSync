@@ -18,9 +18,8 @@ Google Drive remains the source of truth for school documents. The website is ho
 
 - [x] Website and GitHub Pages setup
 - [x] Google Cloud and OAuth configuration
-- [x] Google sign-in and Drive access (local prototype)
-- [x] Folder navigation and PDF opening (local prototype)
-- [ ] Publish the latest local prototype
+- [x] Google sign-in and Drive access
+- [x] Folder navigation and PDF opening
 - [ ] Improved navigation and authentication handling
 - [ ] Integrated PDF viewer
 - [ ] Course photo uploads
@@ -28,7 +27,7 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [ ] Local document search and indexing
 - [ ] Responsive interface and visual improvements
 
-The completed local prototype features have been manually tested by the project owner. Unfinished features described above are planned, not currently available.
+Unchecked features are planned. This checklist is maintained alongside PROJECT_PLAN.md.
 
 ## Technology
 
