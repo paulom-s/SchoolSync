@@ -60,9 +60,3 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [ ] Validate and implement ChatGPT processing workflow.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
-
-## Next step
-Inspect the current local working tree and reconcile it with the remote documentation without overwriting local work. Then implement the navigation improvements, followed by authentication lifecycle handling. Work on one requested milestone at a time.
-
-## Known limitations
-The locally reported prototype does not yet handle pagination, token expiration, sign-out or all navigation failure/race cases. PDF object URL cleanup needs consideration. The current read-only Drive permission is broader than the SchoolSync folder; upload permissions and account isolation need careful review. The import-processing workflow has not yet been validated end to end.
