@@ -14,8 +14,24 @@
     <button id="google-sign-out" disabled>Sign out</button>
     <p id="auth-status" role="status">Not connected</p>
     <p id="drive-error" role="alert"></p>
-    <button id="back-button" disabled>Back</button>
-    <p id="folder-path" aria-live="polite"></p>
-    <ul id="file-list"></ul>
+    <div id="library">
+        <button id="back-button" disabled>Back</button>
+        <p id="folder-path" aria-live="polite"></p>
+        <ul id="file-list"></ul>
+    </div>
+    <section id="pdf-viewer" aria-labelledby="pdf-title" hidden>
+        <button id="pdf-close" type="button">Close PDF</button>
+        <h2 id="pdf-title"></h2>
+        <div class="pdf-controls">
+            <button type="button" data-page-step="-1" disabled>Previous page</button>
+            <span id="pdf-page-count" aria-live="polite"></span>
+            <button type="button" data-page-step="1" disabled>Next page</button>
+            <button type="button" data-zoom-step="-0.25" disabled>Zoom out</button>
+            <span id="pdf-zoom" aria-live="polite"></span>
+            <button type="button" data-zoom-step="0.25" disabled>Zoom in</button>
+        </div>
+        <p id="pdf-status" role="status"></p>
+        <div id="pdf-page" tabindex="0" role="region" aria-label="PDF page"></div>
+    </section>
 </body>
 </html>

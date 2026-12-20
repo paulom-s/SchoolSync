@@ -50,7 +50,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
 - [x] Handle sign-out and token expiry.
-- [ ] Integrated PDF reader.
+- [x] Integrated PDF reader.
 - [ ] Photo import queue.
 - [ ] Validate and implement ChatGPT processing workflow.
 - [ ] Local search and indexing.

@@ -1,0 +1,18 @@
+.pdf-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+#pdf-title {
+    overflow-wrap: anywhere;
+}
+
+#pdf-page {
+    overflow: auto;
+}
+
+#pdf-page canvas {
+    display: block;
+}

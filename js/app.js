@@ -10,10 +10,21 @@ const folderMimeType = "application/vnd.google-apps.folder";
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 
+const pdfDistribution = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
+const pdfViewer = document.getElementById("pdf-viewer");
+const pdfClose = document.getElementById("pdf-close");
+const pdfStatus = document.getElementById("pdf-status");
+const pdfPage = document.getElementById("pdf-page");
+const pdfControls = pdfViewer.querySelectorAll("[data-page-step], [data-zoom-step]");
+const library = document.getElementById("library");
+let activePdf = null;
+
+
 // Clear local authentication and library state, and cancel pending Drive requests.
 function disconnect(message) {
     const previousSession = session;
     session = null;
+    closePdf();
     previousSession?.controller.abort();
     clearTimeout(expirationTimer);
     currentFolderPath = [];
@@ -95,7 +106,7 @@ signOutButton.addEventListener("click", () => {
 
 
 // Read a Drive response only while its session is active.
-async function readDrive(url, requestSession, format, errorMessage) {
+async function readDrive(url, requestSession, format, errorMessage, signal = requestSession?.controller.signal) {
     if (!isSessionActive(requestSession)) {
         return null;
     }
@@ -103,9 +114,9 @@ async function readDrive(url, requestSession, format, errorMessage) {
     try {
         const response = await fetch(url, {
             headers: { Authorization: `Bearer ${requestSession.token}` },
-            signal: requestSession.controller.signal
+            signal
         });
-        if (!isSessionActive(requestSession)) {
+        if (signal.aborted || !isSessionActive(requestSession)) {
             return null;
         }
         if (response.status === 401) {
@@ -118,9 +129,9 @@ async function readDrive(url, requestSession, format, errorMessage) {
         }
 
         const data = await response[format]();
-        return isSessionActive(requestSession) ? data : null;
+        return !signal.aborted && isSessionActive(requestSession) ? data : null;
     } catch {
-        if (isSessionActive(requestSession)) {
+        if (!signal.aborted && isSessionActive(requestSession)) {
             driveError.textContent = `${errorMessage}. Check your connection and try again.`;
         }
         return null;
@@ -229,7 +240,7 @@ async function listFolderContents(folderPath) {
 
             // Open the selected PDF.
             button.addEventListener("click", () => {
-                openPdf(file.id);
+                openPdf(file, button);
             });
 
             item.appendChild(button);
@@ -250,28 +261,154 @@ document.getElementById("back-button").addEventListener("click", () => {
 });
 
 
-// Download a PDF from Google Drive and open it in a new tab.
-async function openPdf(fileId) {
-    const requestSession = session;
-    if (!isSessionActive(requestSession)) {
+// Update the page count, zoom and available controls.
+function updatePdfControls(pdf) {
+    document.getElementById("pdf-page-count").textContent = pdf.document
+        ? `Page ${pdf.page} of ${pdf.document.numPages}` : "";
+    document.getElementById("pdf-zoom").textContent = pdf.document
+        ? `${Math.round(pdf.zoom * 100)}%` : "";
+
+    for (const button of pdfControls) {
+        const page = pdf.page + Number(button.dataset.pageStep ?? 0);
+        const zoom = pdf.zoom + Number(button.dataset.zoomStep ?? 0);
+        button.disabled = !pdf.document || pdf.rendering
+            || page < 1 || page > pdf.document.numPages || zoom < 0.5 || zoom > 3;
+    }
+}
+
+
+// Render one page at the selected zoom relative to the available width.
+async function renderPdfPage(pdf) {
+    pdf.rendering = true;
+    updatePdfControls(pdf);
+    pdfStatus.textContent = "Rendering page…";
+    pdfPage.replaceChildren();
+
+    try {
+        const page = await pdf.document.getPage(pdf.page);
+        if (activePdf !== pdf) {
+            return;
+        }
+
+        const baseWidth = page.getViewport({ scale: 1 }).width;
+        const fit = Math.min(1, Math.max(1, pdfPage.clientWidth) / baseWidth);
+        const viewport = page.getViewport({ scale: fit * pdf.zoom });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        pdf.renderTask = page.render({ canvas, viewport });
+        await pdf.renderTask.promise;
+
+        if (activePdf === pdf && isSessionActive(pdf.session)) {
+            pdfPage.appendChild(canvas);
+            pdfStatus.textContent = "";
+        }
+    } catch {
+        if (activePdf === pdf) {
+            pdfStatus.textContent = "Could not render this page.";
+        }
+    } finally {
+        pdf.renderTask = null;
+        pdf.rendering = false;
+        if (activePdf === pdf) {
+            updatePdfControls(pdf);
+        }
+    }
+}
+
+
+// Cancel pending work, destroy the PDF worker and restore the current folder.
+function closePdf() {
+    const pdf = activePdf;
+    if (!pdf) {
         return;
     }
 
+    activePdf = null;
+    pdf.download.abort();
+    pdf.renderTask?.cancel();
+    // A worker teardown failure should not prevent the library from reopening.
+    pdf.loadingTask?.destroy().catch(() => {
+        console.warn("Could not release the PDF worker.");
+    });
+    pdfPage.replaceChildren();
+    pdfStatus.textContent = "";
+    document.getElementById("pdf-title").textContent = "";
+    pdfViewer.hidden = true;
+    library.hidden = false;
     driveError.textContent = "";
-    const pdfTab = window.open("about:blank", "_blank");
-    if (!pdfTab) {
-        driveError.textContent = "Allow popups to open PDFs.";
+    if (session) {
+        pdf.trigger.focus();
+    }
+}
+
+pdfClose.addEventListener("click", closePdf);
+
+for (const button of pdfControls) {
+    // Change the selected page or zoom and render it.
+    button.addEventListener("click", () => {
+        const pdf = activePdf;
+        if (!pdf || button.disabled) {
+            return;
+        }
+        pdf.page += Number(button.dataset.pageStep ?? 0);
+        pdf.zoom += Number(button.dataset.zoomStep ?? 0);
+        renderPdfPage(pdf);
+    });
+}
+
+
+// Download a private Drive file and open it in the embedded PDF.js viewer.
+async function openPdf(file, trigger) {
+    const requestSession = session;
+    if (!isSessionActive(requestSession) || activePdf) {
         return;
     }
 
-    const blob = await readDrive(
-        `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
-        requestSession, "blob", "Could not open the PDF"
-    );
-    if (!blob || !isSessionActive(requestSession)) {
-        pdfTab.close();
-        return;
-    }
+    const pdf = { session: requestSession, trigger, download: new AbortController(), page: 1, zoom: 1 };
+    activePdf = pdf;
+    navigationRequest++;
+    driveError.textContent = "";
+    library.hidden = true;
+    pdfViewer.hidden = false;
+    document.getElementById("pdf-title").textContent = file.name;
+    pdfStatus.textContent = "Loading PDF…";
+    updatePdfControls(pdf);
+    pdfClose.focus();
 
-    pdfTab.location.href = URL.createObjectURL(blob);
+    try {
+        const pdfjs = await import(`${pdfDistribution}legacy/build/pdf.mjs`);
+        if (activePdf !== pdf) {
+            return;
+        }
+        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfDistribution}legacy/build/pdf.worker.mjs`;
+
+        const data = await readDrive(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
+            requestSession, "arrayBuffer", "Could not download the PDF", pdf.download.signal
+        );
+        if (activePdf !== pdf) {
+            return;
+        }
+        if (!data) {
+            pdfStatus.textContent = "PDF unavailable.";
+            return;
+        }
+
+        pdf.loadingTask = pdfjs.getDocument({
+            data,
+            cMapUrl: `${pdfDistribution}cmaps/`,
+            cMapPacked: true,
+            standardFontDataUrl: `${pdfDistribution}standard_fonts/`,
+            wasmUrl: `${pdfDistribution}wasm/`
+        });
+        pdf.document = await pdf.loadingTask.promise;
+        if (activePdf === pdf && isSessionActive(requestSession)) {
+            await renderPdfPage(pdf);
+        }
+    } catch {
+        if (activePdf === pdf) {
+            pdfStatus.textContent = "Could not open this PDF. Try closing and reopening it.";
+        }
+    }
 }
