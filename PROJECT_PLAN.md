@@ -44,11 +44,10 @@ A personal school library for browsing, importing, organizing and searching cour
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
 
-## Current progress — 2026-12-20
+## Current progress
 - [x] Git repository, static site skeleton and GitHub Pages setup.
-- [x] Google Cloud project, Drive API and OAuth web client configured (reported by owner).
-- [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening implemented and manually tested locally by owner.
-- [ ] Synchronize local implementation to GitHub: the remote main branch inspected on this date still contains the initial HTML skeleton and an empty js/app.js.
+- [x] Google Cloud project, Drive API and OAuth web client configured.
+- [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [ ] Improve folder navigation (path, sorting, pagination).
 - [ ] Handle sign-out and token expiry.
 - [ ] Integrated PDF reader.
