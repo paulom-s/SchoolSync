@@ -9,7 +9,7 @@
 - Add a short English comment before each new JavaScript function, including event callbacks where appropriate. Explain the purpose of new or changed functions rather than every line.
 - Balance quality with efficient use of AI context and quotas. Run only relevant checks; suggest optional extra tests instead of automatically running them.
 - Report actual changes, checks performed, limitations and unresolved issues. Never claim unperformed tests succeeded.
-- Update the progress section of PROJECT_PLAN.md when a requested milestone is completed. Do not silently change approved decisions.
+- Keep the progress checklists in README.md and PROJECT_PLAN.md synchronized. After completing or verifying a milestone, update both files in the same change. Mark only completed milestones as done. This rule applies to every assistant working on the repository. Do not silently change approved decisions.
 - Do not commit, push or deploy unless requested. Preserve existing local changes.
 
 ## Architecture and security
