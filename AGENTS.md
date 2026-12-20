@@ -2,6 +2,7 @@
 
 ## Workflow
 - Read PROJECT_PLAN.md and inspect relevant existing code before making changes.
+- Do not inspect Git history, previous commits, or unrelated files unless explicitly requested or necessary to resolve a specific issue. Use the current code and project documentation as the primary sources of context.
 - Follow the user's requested scope. Implement requested changes directly when possible; do not implement unrelated improvements, refactors or roadmap items without approval.
 - Ask questions when requirements are unclear or a significant architectural, security or product decision is needed.
 - Keep code simple, readable and maintainable. Reuse existing functions and files; avoid unnecessary dependencies and files.
