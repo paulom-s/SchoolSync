@@ -1,6 +1,8 @@
 let accessToken = null;
-let currentFolderId = null;
-const folderHistory = [];
+let currentFolderPath = [];
+let navigationRequest = 0;
+const folderMimeType = "application/vnd.google-apps.folder";
+const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 
 // Authenticate the user and request Google Drive access.
@@ -27,96 +29,123 @@ document.getElementById("google-sign-in").addEventListener("click", () => {
 });
 
 
-// Find the SchoolSync root folder on Google Drive.
+// Collect all Drive results, following a continuation token only when present.
+async function listDriveFiles(query, fileFields) {
+    const params = new URLSearchParams({ q: query, fields: `nextPageToken,files(${fileFields})` });
+    const files = [];
+    const token = accessToken;
+    let pageToken;
+
+    do {
+        if (pageToken) {
+            params.set("pageToken", pageToken);
+        }
+
+        const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            console.error("Drive API error:", response.status);
+            return null;
+        }
+
+        const data = await response.json();
+        files.push(...(data.files ?? []));
+        pageToken = data.nextPageToken;
+    } while (pageToken);
+
+    return files;
+}
+
+
+// Find the unique SchoolSync root folder and open it.
 async function findSchoolSyncFolder() {
-    const query = "name = 'SchoolSync' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+    const token = accessToken;
+    const query = `name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`;
+    const folders = await listDriveFiles(query, "id,name");
 
-    const response = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
-
-    if (!response.ok) {
-        console.error("Drive API error:", response.status);
+    if (!folders || token !== accessToken) {
+        return;
+    }
+    if (folders.length !== 1) {
+        console.error("Expected exactly one SchoolSync folder");
         return;
     }
 
-    const data = await response.json();
-    if (data.files.length !== 1) {
-    console.error("Expected exactly one SchoolSync folder");
-    return;
-}
-
-listFolderContents(data.files[0].id);
+    return listFolderContents([folders[0]]);
 }
 
 
-// Retrieve and display the contents of a folder.
-async function listFolderContents(folderId) {
-    const query = `'${folderId}' in parents and trashed = false`;
+// Load a folder and update its path and list together when the latest request succeeds.
+async function listFolderContents(folderPath) {
+    const request = ++navigationRequest;
+    const token = accessToken;
+    const folder = folderPath[folderPath.length - 1];
+    const query = `'${folder.id}' in parents and trashed = false`;
+    let files = await listDriveFiles(query, "id,name,mimeType");
 
-    const response = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,mimeType)`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
-
-    if (!response.ok) {
-        console.error("Drive API error:", response.status);
+    if (!files || request !== navigationRequest || token !== accessToken) {
         return;
     }
 
-    const data = await response.json();
-    currentFolderId = folderId;
-    document.getElementById("back-button").disabled = folderHistory.length === 0;
+    // Exclude internal files and folders starting with "__" from library display
+    files = files.filter(file => !file.name.startsWith("__"));
+
+    // Group folders first and compare names naturally within each group.
+    files.sort((first, second) => {
+        const firstIsFolder = first.mimeType === folderMimeType;
+        const secondIsFolder = second.mimeType === folderMimeType;
+        return Number(secondIsFolder) - Number(firstIsFolder)
+            || nameCollator.compare(first.name, second.name);
+    });
+
+    currentFolderPath = folderPath;
+    document.getElementById("folder-path").textContent = folderPath.map(
+        // Use the display name for each folder in the path.
+        (ancestor) => ancestor.name
+    ).join(" / ");
+    document.getElementById("back-button").disabled = folderPath.length === 1;
     const fileList = document.getElementById("file-list");
 
     fileList.replaceChildren();
 
-    for (const file of data.files) {
-    const item = document.createElement("li");
+    for (const file of files) {
+        const item = document.createElement("li");
 
-    if (file.mimeType === "application/vnd.google-apps.folder") {
-        const button = document.createElement("button");
-        button.textContent = file.name;
+        if (file.mimeType === folderMimeType) {
+            const button = document.createElement("button");
+            button.textContent = file.name;
 
-        // Open a subfolder and save the current folder in history.
-        button.addEventListener("click", () => {
-            folderHistory.push(currentFolderId);
-            listFolderContents(file.id);
-        });
+            // Open the subfolder with the path shown in this list.
+            button.addEventListener("click", () => {
+                listFolderContents([...folderPath, file]);
+            });
 
-        item.appendChild(button);
+            item.appendChild(button);
+        } else if (file.mimeType === "application/pdf") {
+            const button = document.createElement("button");
+            button.textContent = file.name;
 
-    } else if (file.mimeType === "application/pdf") {
-    const button = document.createElement("button");
-    button.textContent = file.name;
+            // Open the selected PDF.
+            button.addEventListener("click", () => {
+                openPdf(file.id);
+            });
 
-    button.addEventListener("click", () => {
-        openPdf(file.id);
-    });
+            item.appendChild(button);
+        } else {
+            item.textContent = file.name;
+        }
 
-    item.appendChild(button);
-} else {
-    item.textContent = file.name;
+        fileList.appendChild(item);
+    }
 }
 
-    fileList.appendChild(item);
-}
-}
 
-
-// Navigate back to the previous folder.
+// Navigate back to the parent folder.
 document.getElementById("back-button").addEventListener("click", () => {
-    if (folderHistory.length > 0) {
-        listFolderContents(folderHistory.pop());
+    if (currentFolderPath.length > 1) {
+        listFolderContents(currentFolderPath.slice(0, -1));
     }
 });
 

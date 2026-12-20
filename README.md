@@ -31,7 +31,8 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [x] Google Cloud and OAuth configuration
 - [x] Google sign-in and Drive access
 - [x] Folder navigation and PDF opening
-- [ ] Improved navigation and authentication handling
+- [x] Improved folder navigation (path, sorting, pagination)
+- [ ] Handle sign-out and token expiry
 - [ ] Integrated PDF viewer
 - [ ] Course photo uploads
 - [ ] ChatGPT-assisted course processing

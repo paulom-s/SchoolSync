@@ -48,7 +48,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Git repository, static site skeleton and GitHub Pages setup.
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
-- [ ] Improve folder navigation (path, sorting, pagination).
+- [x] Improve folder navigation (path, sorting, pagination).
 - [ ] Handle sign-out and token expiry.
 - [ ] Integrated PDF reader.
 - [ ] Photo import queue.
