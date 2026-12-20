@@ -11,7 +11,9 @@
 <body>
 <h1>SchoolSync</h1>
     <button id="google-sign-in">Sign in with Google</button>
-    <p id="auth-status">Not connected</p>
+    <button id="google-sign-out" disabled>Sign out</button>
+    <p id="auth-status" role="status">Not connected</p>
+    <p id="drive-error" role="alert"></p>
     <button id="back-button" disabled>Back</button>
     <p id="folder-path" aria-live="polite"></p>
     <ul id="file-list"></ul>

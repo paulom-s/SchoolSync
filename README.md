@@ -32,7 +32,7 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [x] Google sign-in and Drive access
 - [x] Folder navigation and PDF opening
 - [x] Improved folder navigation (path, sorting, pagination)
-- [ ] Handle sign-out and token expiry
+- [x] Handle sign-out and token expiry
 - [ ] Integrated PDF viewer
 - [ ] Course photo uploads
 - [ ] ChatGPT-assisted course processing
