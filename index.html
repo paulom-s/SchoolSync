@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SchoolSync</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/app.js" defer></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <h1>SchoolSync</h1>
-<p>My course library</p>
-
-    <script src="js/app.js"></script>
+    <button id="google-sign-in">Sign in with Google</button>
+    <p id="auth-status">Not connected</p>
+    <button id="back-button" disabled>Back</button>
+    <ul id="file-list"></ul>
 </body>
 </html>
