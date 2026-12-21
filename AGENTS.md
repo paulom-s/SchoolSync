@@ -19,6 +19,7 @@
 - Keep the progress checklists identical in both documents and update them together.
 
 ## Architecture and security
+- Never permanently delete Google Drive files or folders or empty the Drive trash. All authorized deletions must move items to trash only, including import cleanup and maintenance.
 - Focus on software development. Only modify the user's Google Drive or school documents when explicitly requested.
 - Static GitHub Pages site using native HTML, CSS and JavaScript. No backend, paid API or external database without approval.
 - Use Google Identity Services and Drive API with the minimum practical permissions. Keep access tokens in memory; handle expiry and errors. Never embed client secrets, private credentials, school documents or personal data in this public repository.
