@@ -32,7 +32,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Offer on-demand registry maintenance with local search and filters, bounded direct file checks and a version-checked grouped update. Keep entries when Drive cannot confirm their status. When deleting unfinished batches, remove only owned registry entries with confirmed trash status. Retry incomplete registry cleanup through maintenance.
 - Store explicit null optional fields and per-file preservation booleans in new upload plans and tickets. Record the ticket creation timestamp in `createdAt`. Keep read compatibility with older plans and tickets that omit the optional fields or preservation booleans. Validate rename, trash and inaccessible-file scenarios.
 - Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
-- Serialize imports to the same queue across tabs of the same browser profile. Retain the existing OAuth scopes and folder authorization checks.
+- Serialize imports to the same queue across tabs of the same browser profile. Avoid simultaneous imports into the same library from different devices or browser profiles; no distributed locking is planned. Retain the existing OAuth scopes and folder authorization checks.
 
 ### 3. ChatGPT processing
 - Trigger processing manually in a dedicated ChatGPT conversation.
@@ -87,11 +87,12 @@ A personal school library for browsing, importing, organizing and searching cour
 - Validate initialization, authorization and import behavior on desktop and mobile.
 
 ### Implementation priorities
-1. Security hardening (section 7), including Git history and dependency review.
-2. Validate explicit Google access revocation with an authorized account.
-3. Individual Google Cloud configuration (section 6), including replacement or revocation of the previously published Picker API key as appropriate.
-4. Validate Drive authorization and mutation protections (section 8).
-5. Library initialization (section 9).
+1. Complete remaining import and authorization validation (sections 2, 3 and 8).
+2. Individual Google Cloud configuration (section 6), including credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
+3. Library initialization (section 9).
+4. Local search and indexing (section 4).
+5. Interface design and ergonomics (section 5).
+6. Final security audit, desktop/mobile and independent-account validation, documentation and public release decision.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -107,9 +108,12 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - Internal instruction and index names beginning with `__` are hidden from library navigation.
 
 ## Remaining implementation checks
+- [x] Bounded read retries validated with targeted simulations; live rate-limit behavior has not been tested.
+- [x] Explicit Google access revocation manually validated.
 - [ ] Validate full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation.
-- [ ] Review concurrent operations and interruption handling.
-- [ ] Review logs for private data or tokens, dependency advisories, Git history, Cloud key restrictions and quota monitoring.
+- [ ] Validate remaining interruption and recovery scenarios. Cross-device concurrent imports are a documented limitation.
+- [ ] Review Cloud key restrictions and previously published identifiers during individual configuration migration.
+- [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
 - [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on public release.
 
@@ -127,7 +131,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
-- [x] Optional explicit Google access revocation implemented.
-- [ ] Security hardening review.
-- [ ] Simplified Drive authorization and permission checks.
+- [x] Explicit Google access revocation implemented.
+- [ ] Final security audit before public release.
+- [ ] Remaining authorization and import validation.
 - [ ] SchoolSync structure template and library initialization.
