@@ -12,6 +12,7 @@ const authStatus = document.getElementById("auth-status");
 const driveError = document.getElementById("drive-error");
 let currentFolderPath = [];
 let navigationRequest = 0;
+let navigationController;
 const folderMimeType = "application/vnd.google-apps.folder";
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
@@ -62,6 +63,7 @@ function disconnect(message) {
     signInAttempt++;
     driveAuthorizationNotice.close();
     navigationRequest++;
+    navigationController?.abort();
     closePdf();
     library.hidden = false;
     previousSession?.controller.abort();
@@ -276,8 +278,88 @@ revokeAccessButton.addEventListener("click", async () => {
 });
 
 
-// Attach the OAuth token only to approved Drive API URLs and reject redirects.
-function fetchAuthenticatedDrive(url, token, options) {
+const driveRateLimitReasons = new Set(["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"]);
+const driveMaxAttempts = 4;
+const driveMaxRetryDelay = 30_000;
+const driveRetryWaits = new WeakMap();
+
+class DriveRateLimitError extends Error {}
+
+
+// Recognize temporary rate limits without interpreting Google's free-form messages.
+async function isDriveRateLimited(response) {
+    if (response.status !== 429 && response.status !== 403) {
+        return false;
+    }
+    let error;
+    try {
+        ({ error } = await response.json());
+    } catch {
+        return response.status === 429;
+    }
+    const reasons = [
+        ...(Array.isArray(error?.errors) ? error.errors : []),
+        ...(Array.isArray(error?.details) ? error.details : [])
+    ].map(item => item?.reason).filter(Boolean);
+    return reasons.length
+        ? reasons.every(reason => driveRateLimitReasons.has(reason))
+        : response.status === 429;
+}
+
+
+// Combine the exponential delay with Retry-After, in seconds or HTTP-date format.
+function driveRetryDelay(response, attempt) {
+    const header = response.headers.get("Retry-After")?.trim() ?? "";
+    const retryAfter = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+    return Math.max(1000 * 2 ** (attempt - 1) + Math.random() * 250, retryAfter || 0);
+}
+
+
+// Show the next retry and count simultaneous waits without replacing operation progress.
+function renderDriveRetryStatus(status, waits) {
+    const next = [...waits].reduce(
+        // Show only the request scheduled to retry first in this status area.
+        (earliest, wait) => !earliest || wait.until < earliest.until ? wait : earliest, null
+    );
+    const remaining = next && Math.max(1, Math.ceil((next.until - Date.now()) / 1000));
+    const label = waits.size > 1 ? `Rate limit (${waits.size} requests waiting): Next attempt` : "Rate limit: Attempt";
+    status.nextElementSibling.textContent = next
+        ? `${status.textContent ? " | " : ""}${label} ${next.attempt}/${driveMaxAttempts} — Retrying in ${remaining}s…` : "";
+}
+
+
+// Wait without issuing requests, and clear the timer and suffix immediately on cancellation.
+function waitForDriveRetry(delay, attempt, status, signal) {
+    signal.throwIfAborted();
+    const waits = driveRetryWaits.get(status) ?? new Set();
+    driveRetryWaits.set(status, waits);
+    const wait = { until: Date.now() + delay, attempt };
+    waits.add(wait);
+    renderDriveRetryStatus(status, waits);
+    return new Promise((resolve, reject) => {
+        // Update the countdown independently of the network request.
+        const countdown = setInterval(() => renderDriveRetryStatus(status, waits), 1000);
+        // Remove only this request's timers and status entry.
+        const finish = () => {
+            clearInterval(countdown);
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            waits.delete(wait);
+            renderDriveRetryStatus(status, waits);
+            if (signal.aborted) {
+                reject(signal.reason);
+            } else {
+                resolve();
+            }
+        };
+        const timer = setTimeout(finish, delay);
+        signal.addEventListener("abort", finish, { once: true });
+    });
+}
+
+
+// Attach the token only to approved Drive URLs and retry temporary errors on safe reads.
+async function fetchAuthenticatedDrive(url, requestSession, options, status) {
     const destination = new URL(url);
     const allowedPath = /^\/(?:upload\/)?drive\/v3\/files(?:\/[A-Za-z0-9_-]+)?$/;
     if (destination.protocol !== "https:" || destination.origin !== "https://www.googleapis.com"
@@ -286,20 +368,45 @@ function fetchAuthenticatedDrive(url, token, options) {
         throw new Error("Blocked an unexpected Google Drive request destination.");
     }
 
+    const sessionSignal = requestSession.controller.signal;
+    const signal = options.signal && options.signal !== sessionSignal
+        ? AbortSignal.any([options.signal, sessionSignal]) : sessionSignal;
     const headers = new Headers(options.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    return fetch(destination.href, { ...options, headers, redirect: "error" });
+    const method = options.method ?? "GET";
+    const safeRead = method === "GET" && destination.pathname !== "/drive/v3/files/generateIds";
+    for (let attempt = 1; ; attempt++) {
+        if (!isSessionActive(requestSession)) {
+            throw new DOMException("Drive session ended.", "AbortError");
+        }
+        signal.throwIfAborted();
+        headers.set("Authorization", `Bearer ${requestSession.token}`);
+        const response = await fetch(destination.href, { ...options, headers, signal, redirect: "error" });
+        if ((response.status !== 429 && response.status !== 403) || !await isDriveRateLimited(response)) {
+            return response;
+        }
+        signal.throwIfAborted();
+        if (!safeRead) {
+            throw new DriveRateLimitError("Google Drive is temporarily rate-limiting this change. Wait and use "
+                + "Check unfinished imports or retry with the same files to recover safely.");
+        }
+        const delay = driveRetryDelay(response, attempt);
+        if (attempt === driveMaxAttempts || delay > driveMaxRetryDelay) {
+            throw new DriveRateLimitError("Google Drive is still rate-limiting requests. Wait before trying again. "
+                + "For an interrupted import, use Check unfinished imports or retry with the same files.");
+        }
+        await waitForDriveRetry(delay, attempt + 1, status, signal);
+    }
 }
 
 
 // Read a Drive response only while its session is active.
-async function readDrive(url, requestSession, format, errorMessage, signal = requestSession?.controller.signal) {
+async function readDrive(url, requestSession, format, errorMessage, signal = requestSession?.controller.signal, status = authStatus) {
     if (!isSessionActive(requestSession) || !requestSession.canRead) {
         return null;
     }
 
     try {
-        const response = await fetchAuthenticatedDrive(url, requestSession.token, { signal });
+        const response = await fetchAuthenticatedDrive(url, requestSession, { signal }, status);
         if (signal.aborted || !isSessionActive(requestSession)) {
             return null;
         }
@@ -314,9 +421,13 @@ async function readDrive(url, requestSession, format, errorMessage, signal = req
 
         const data = await response[format]();
         return !signal.aborted && isSessionActive(requestSession) ? data : null;
-    } catch {
+    } catch (error) {
         if (!signal.aborted && isSessionActive(requestSession)) {
-            driveError.textContent = `${errorMessage}. Check your connection and try again.`;
+            if (error instanceof DriveRateLimitError && status !== authStatus) {
+                throw error;
+            }
+            driveError.textContent = error instanceof DriveRateLimitError
+                ? error.message : `${errorMessage}. Check your connection and try again.`;
         }
         return null;
     }
@@ -324,7 +435,7 @@ async function readDrive(url, requestSession, format, errorMessage, signal = req
 
 
 // Collect all Drive results, following a continuation token only when present.
-async function listDriveFiles(query, fileFields, requestSession = session) {
+async function listDriveFiles(query, fileFields, requestSession = session, signal, status) {
     const params = new URLSearchParams({ q: query, fields: `nextPageToken,files(${fileFields})` });
     const files = [];
     let pageToken;
@@ -336,7 +447,7 @@ async function listDriveFiles(query, fileFields, requestSession = session) {
 
         const data = await readDrive(
             `https://www.googleapis.com/drive/v3/files?${params}`,
-            requestSession, "json", "Could not load Google Drive files"
+            requestSession, "json", "Could not load Google Drive files", signal, status
         );
         if (!data || !isSessionActive(requestSession)) {
             return null;
@@ -382,10 +493,12 @@ async function findSchoolSyncFolder(reopenImports) {
 async function listFolderContents(folderPath) {
     driveError.textContent = "";
     const request = ++navigationRequest;
+    navigationController?.abort();
+    navigationController = new AbortController();
     const requestSession = session;
     const folder = folderPath[folderPath.length - 1];
     const query = `'${folder.id}' in parents and trashed = false`;
-    let files = await listDriveFiles(query, "id,name,mimeType");
+    let files = await listDriveFiles(query, "id,name,mimeType", requestSession, navigationController.signal);
 
     if (!files || request !== navigationRequest || !isSessionActive(requestSession)) {
         return;
@@ -559,6 +672,7 @@ async function openPdf(file, trigger) {
     const pdf = { session: requestSession, trigger, download: new AbortController(), page: 1, zoom: 1 };
     activePdf = pdf;
     navigationRequest++;
+    navigationController?.abort();
     driveError.textContent = "";
     library.hidden = true;
     pdfViewer.hidden = false;
@@ -576,7 +690,7 @@ async function openPdf(file, trigger) {
 
         const data = await readDrive(
             `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
-            requestSession, "arrayBuffer", "Could not download the PDF", pdf.download.signal
+            requestSession, "arrayBuffer", "Could not download the PDF", pdf.download.signal, pdfStatus
         );
         if (activePdf !== pdf) {
             return;
@@ -598,9 +712,10 @@ async function openPdf(file, trigger) {
         if (activePdf === pdf && isSessionActive(requestSession)) {
             await renderPdfPage(pdf);
         }
-    } catch {
+    } catch (error) {
         if (activePdf === pdf) {
-            pdfStatus.textContent = "Could not open this PDF. Try closing and reopening it.";
+            pdfStatus.textContent = error instanceof DriveRateLimitError
+                ? error.message : "Could not open this PDF. Try closing and reopening it.";
         }
     }
 }

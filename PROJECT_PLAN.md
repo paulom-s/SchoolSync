@@ -99,6 +99,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 ## Current technical configuration
 - Google Picker uses the project number and browser API key in `pickerConfig` in `js/photo-import.js`; restrict the key to Picker and authorized website referrers.
 - Direct bearer-token requests are limited to HTTPS `www.googleapis.com` Drive v3 file and upload endpoints and reject redirects.
+- Direct Drive reads have up to four total attempts on HTTP 429 or HTTP 403 with an explicit temporary rate-limit reason. Other errors, including permanent quota and permission errors, do not trigger retries. Delays start at 1, 2 and 4 seconds plus up to 250 ms of jitter. Honor an exposed `Retry-After` delay or date if the wait is at most 30 seconds; otherwise stop and tell the user to retry later. The operation's status shows a cancellable countdown and groups concurrent waits. Keep mutations and ID allocation single-attempt, with existing import recovery and validation paths.
 - Import recovery matches original SHA-256 hashes independently of local filenames, restores saved names and settings, and skips verified uploads. Photos are regular imports only.
 - Manual unfinished-import filters are Last hour, Last 24 hours, Last 7 days and Ever (default). Registry maintenance loads the JSON first, then checks only explicitly requested files. It updates names, retains moved files and removes entries only on confirmed trash status; ambiguous failures retain entries.
 - Registry entries contain `sha256`, `fileId`, `batchId`, `name`, `subject` and `subSubject`. Same-profile operations are serialized; separate Drive checks and writes leave a cross-device concurrency window.
@@ -107,7 +108,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 
 ## Remaining implementation checks
 - [ ] Validate full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation.
-- [ ] Add bounded retry/backoff for quota errors; review concurrent operations and interruption handling.
+- [ ] Review concurrent operations and interruption handling.
 - [ ] Review logs for private data or tokens, dependency advisories, Git history, Cloud key restrictions and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
 - [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on public release.
@@ -117,6 +118,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
+- [x] Bounded retries for temporary Google Drive rate limits.
 - [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
 - [x] Partial OAuth consent, read-only mode and authorization notices.
 - [x] Integrated PDF reader.

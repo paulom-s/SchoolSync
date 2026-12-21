@@ -156,7 +156,8 @@ function resetPhotoImport() {
 
 // Read all matching files or stop when Drive fails to list them.
 async function findImportFiles(query, fields, requestSession, errorMessage = "Could not check the import queue. Try again.") {
-    const files = await listDriveFiles(`${query} and trashed = false`, fields, requestSession);
+    const files = await listDriveFiles(`${query} and trashed = false`, fields, requestSession, undefined,
+        requestSession.importProgressStatus ?? importStatus);
     if (!files) {
         throw new Error(errorMessage);
     }
@@ -576,10 +577,8 @@ async function requestImportDrive(url, requestSession, options = {}, expectedSta
     if (!requestSession.canUpload) {
         throw new Error("SchoolSync requires both Drive permissions to manage imports.");
     }
-    const response = await fetchAuthenticatedDrive(url, requestSession.token, {
-        ...options,
-        signal: requestSession.controller.signal
-    });
+    const response = await fetchAuthenticatedDrive(url, requestSession, options,
+        requestSession.importProgressStatus ?? importStatus);
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }
@@ -720,7 +719,7 @@ async function findMatchingFileHash(file, candidates, sizes, requestSession) {
     }
     const bytes = await readDrive(
         `${driveApi}/files/${encodeURIComponent(file.id)}?alt=media`,
-        requestSession, "arrayBuffer", "Could not read a file for duplicate checking"
+        requestSession, "arrayBuffer", "Could not read a file for duplicate checking", undefined, importStatus
     );
     if (!bytes) {
         throw new Error(`Could not verify ${file.name} for duplicates. Check Drive access and try again.`);

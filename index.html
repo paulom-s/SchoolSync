@@ -41,7 +41,7 @@
         <button id="cancel-drive-authorization" type="button" autofocus>Cancel</button>
         <button id="continue-drive-authorization" type="button">Continue</button>
     </dialog>
-    <p id="auth-status" role="status">Not connected</p>
+    <p role="status"><span id="auth-status">Not connected</span><span></span></p>
     <p id="drive-error" role="alert"></p>
     <div id="library">
         <div id="document-browser">
@@ -70,10 +70,10 @@
                     </select>
                 </label>
                 <button id="check-unfinished-imports" type="button">Check unfinished imports</button>
-                <p id="unfinished-import-summary" role="status"></p>
+                <p role="status"><span id="unfinished-import-summary"></span><span></span></p>
                 <div id="unfinished-imports"></div>
                 <button id="check-preserved-files" type="button">Check preserved files</button>
-                <p id="preserved-summary" role="status"></p>
+                <p role="status"><span id="preserved-summary"></span><span></span></p>
                 <fieldset id="preserved-maintenance" hidden>
                     <legend>Preserved files</legend>
                     <label>Filename <input id="preserved-search" type="search"></label>
@@ -111,7 +111,7 @@
                     <button id="submit-document-import" type="submit" disabled>Upload documents</button>
                 </fieldset>
             </fieldset>
-            <p id="photo-import-status" role="status"></p>
+            <p role="status"><span id="photo-import-status"></span><span></span></p>
         </form>
     </div>
     <section id="pdf-viewer" aria-labelledby="pdf-title" hidden>
@@ -125,7 +125,7 @@
             <span id="pdf-zoom" aria-live="polite"></span>
             <button type="button" data-zoom-step="0.25" disabled>Zoom in</button>
         </div>
-        <p id="pdf-status" role="status"></p>
+        <p role="status"><span id="pdf-status"></span><span></span></p>
         <div id="pdf-page" tabindex="0" role="region" aria-label="PDF page"></div>
     </section>
 </body>

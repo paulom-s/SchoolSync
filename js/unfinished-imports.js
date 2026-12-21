@@ -367,7 +367,12 @@ async function runImportManagementAction(action, status = importStatus, progress
             { signal: requestSession.controller.signal },
             // Resolve and validate the queue only once the shared import lock is held.
             async () => {
-                await action(requestSession);
+                requestSession.importProgressStatus = status;
+                try {
+                    await action(requestSession);
+                } finally {
+                    delete requestSession.importProgressStatus;
+                }
             }
         );
     } catch (error) {
