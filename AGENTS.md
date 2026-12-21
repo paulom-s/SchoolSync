@@ -13,6 +13,11 @@
 - Keep the progress checklists in README.md and PROJECT_PLAN.md synchronized. After completing or verifying a milestone, update both files in the same change. Mark only completed milestones as done. This rule applies to every assistant working on the repository. Do not silently change approved decisions.
 - Do not commit, push or deploy unless requested. Preserve existing local changes.
 
+## Documentation
+- README.md is for human readers. Keep it short and accessible: project overview, main features, progress checklist, essential usage and safety information. Put detailed technical requirements in PROJECT_PLAN.md.
+- PROJECT_PLAN.md is the technical reference for development. Document current features, applicable decisions, constraints and remaining tasks. Do not retain abandoned features, superseded decisions or the history of fixes.
+- Keep the progress checklists identical in both documents and update them together.
+
 ## Architecture and security
 - Focus on software development. Only modify the user's Google Drive or school documents when explicitly requested.
 - Static GitHub Pages site using native HTML, CSS and JavaScript. No backend, paid API or external database without approval.
