@@ -121,6 +121,7 @@ async function maintainPreservedEntries(state, entries, requestSession) {
         return;
     }
     if (renamed || removed) {
+        preservedSummary.textContent = "Updating the preserved files registry…";
         const version = state.version;
         state.version = null;
         const saved = await writePreservedRegistry(registry, version, requestSession);
@@ -141,8 +142,8 @@ async function maintainPreservedEntries(state, entries, requestSession) {
 
 // Open the maintenance panel and read its snapshot only on request.
 document.getElementById("check-preserved-files").addEventListener("click", () => {
+    preservedMaintenance.hidden = true;
     runImportManagementAction(async requestSession => {
-        preservedMaintenance.hidden = true;
         requestSession.preservedMaintenance = null;
         const { folder, file } = await findPreservedRegistry(requestSession);
         const registry = { folder, file, entries: new Map() };
@@ -163,7 +164,7 @@ document.getElementById("check-preserved-files").addEventListener("click", () =>
             ? `Registered files: ${registry.entries.size}.`
             : "No preserved files found.";
         renderPreservedMaintenance(state);
-    }, preservedSummary, "Loading preserved files...");
+    }, preservedSummary, "Loading preserved_files.json...");
 });
 
 for (const filter of [preservedSearch, preservedSubject, preservedSubjectDetail]) {

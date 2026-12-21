@@ -2,7 +2,7 @@ const unfinishedFileFields = `${duplicateFileFields},version`;
 
 
 // Inspect one batch from fresh Drive data and match its originals by content.
-async function inspectUnfinishedBatch(batch, requestSession) {
+async function inspectUnfinishedBatch(batch, requestSession, status) {
     if (!sha256Pattern.test(batch.appProperties?.importHash ?? "")) {
         throw new Error("The folder is not marked as a SchoolSync import batch.");
     }
@@ -17,6 +17,7 @@ async function inspectUnfinishedBatch(batch, requestSession) {
             || ticket.appProperties?.importRole !== "ticket"))) {
         throw new Error("The batch has missing or conflicting import metadata.");
     }
+    status.textContent = "Reading upload plan…";
     const manifest = await loadUploadPlan(plan, requestSession);
     const specs = new Map();
     if (manifest.files !== undefined) {
@@ -44,6 +45,7 @@ async function inspectUnfinishedBatch(batch, requestSession) {
         }
     }
 
+    status.textContent = "Verifying uploaded files and calculating hashes where needed…";
     const expected = new Set(manifest.fileKeys);
     const valid = new Map();
     const invalid = new Map();
@@ -156,6 +158,7 @@ async function deleteUnfinishedBatch(state, batchPath, requestSession) {
     let registry;
     let version;
     if (hashes.size) {
+        importStatus.textContent = "Verifying registry ownership before deletion…";
         const { folder, file } = await findPreservedRegistry(requestSession);
         if (file) {
             registry = { folder, file };
@@ -179,6 +182,7 @@ async function deleteUnfinishedBatch(state, batchPath, requestSession) {
     await checkImportItem(state.plan, state.batch.id, requestSession);
     await checkUnfinishedContents(state, requestSession);
     await checkImportPath(batchPath, requestSession, "canTrash");
+    importStatus.textContent = "Moving the unfinished import to trash…";
     await trashUnfinishedItem(state.batch, requestSession);
     if (!owned.length) {
         return;
@@ -196,6 +200,7 @@ async function deleteUnfinishedBatch(state, batchPath, requestSession) {
         for (const entry of owned) {
             registry.entries.delete(entry.sha256);
         }
+        importStatus.textContent = "Updating the preserved files registry…";
         await writePreservedRegistry(registry, version, requestSession);
     } catch {
         throw new Error("The batch was moved to trash, but registry cleanup could not be confirmed. Use Check preserved files to retry.");
@@ -209,7 +214,11 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     if (state.unexpected) {
         throw new Error("This batch contains unexpected or duplicate items. Review it in Drive.");
     }
+    if (selection?.length) {
+        importStatus.textContent = "Calculating hashes for the selected files…";
+    }
     const selected = selection ? await matchUnfinishedSelection(selection, state) : new Map();
+    importStatus.textContent = "Verifying files and finalizing the import…";
     const missing = manifest.fileKeys.filter(
         // Invalid originals also require the exact original selection.
         key => !valid.has(key)
@@ -231,43 +240,47 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         key => key.startsWith("preserved:")
     );
     if (ticket) {
-        await retireUploadPlan(batchPath, plan, ticket, [...valid.values()], requestSession, async saved => {
-            if (manifest.details
-                && importMetadataKeys.some(
-                    // A stored ticket must agree with the original import settings.
-                    key => (saved[key] ?? null) !== (manifest.details[key] ?? null)
-                )) {
-                throw new Error("The ticket settings do not match the unfinished import.");
-            }
-            const originals = new Map([...valid.values()].map(
-                // Confirm the ticket describes the actual original names and types.
-                file => [file.id, file]
-            ));
-            if (saved.files.some(
-                // The shared verifier has already confirmed that each file ID exists.
-                entry => entry.name !== originals.get(entry.fileId).name
-                    || entry.mimeType !== originals.get(entry.fileId).mimeType
-            )) {
-                throw new Error("The ticket file details do not match the originals.");
-            }
-            if (hasPreserved) {
-                const { folder, file } = await findPreservedRegistry(requestSession);
-                const registry = { folder, file, hashes: new Set() };
-                if (file) {
-                    await readPreservedHashes(registry, requestSession);
+        await retireUploadPlan(batchPath, plan, ticket, [...valid.values()], requestSession, {
+            // Check the saved settings and registry before the shared cleanup step.
+            async verifyBeforeCleanup(saved) {
+                if (manifest.details
+                    && importMetadataKeys.some(
+                        // A stored ticket must agree with the original import settings.
+                        key => (saved[key] ?? null) !== (manifest.details[key] ?? null)
+                    )) {
+                    throw new Error("The ticket settings do not match the unfinished import.");
                 }
-                for (const key of manifest.fileKeys) {
-                    if (key.startsWith("preserved:")) {
-                        const hash = key.slice("preserved:".length);
-                        const entry = registry.entries?.get(hash);
-                        if (!registry.hashes.has(hash)
-                            || (entry && (entry.fileId !== valid.get(key)?.id || entry.batchId !== batch.id))) {
-                            throw new Error("The existing ticket has an unverified preserved registry entry. The plan was kept.");
+                const originals = new Map([...valid.values()].map(
+                    // Confirm the ticket describes the actual original names and types.
+                    file => [file.id, file]
+                ));
+                if (saved.files.some(
+                    // The shared verifier has already confirmed that each file ID exists.
+                    entry => entry.name !== originals.get(entry.fileId).name
+                        || entry.mimeType !== originals.get(entry.fileId).mimeType
+                )) {
+                    throw new Error("The ticket file details do not match the originals.");
+                }
+                if (hasPreserved) {
+                    importStatus.textContent = "Verifying the preserved files registry…";
+                    const { folder, file } = await findPreservedRegistry(requestSession);
+                    const registry = { folder, file, hashes: new Set() };
+                    if (file) {
+                        await readPreservedHashes(registry, requestSession);
+                    }
+                    for (const key of manifest.fileKeys) {
+                        if (key.startsWith("preserved:")) {
+                            const hash = key.slice("preserved:".length);
+                            const entry = registry.entries?.get(hash);
+                            if (!registry.hashes.has(hash)
+                                || (entry && (entry.fileId !== valid.get(key)?.id || entry.batchId !== batch.id))) {
+                                throw new Error("The existing ticket has an unverified preserved registry entry. The plan was kept.");
+                            }
                         }
                     }
                 }
+                await checkUnfinishedContents(state, requestSession);
             }
-            await checkUnfinishedContents(state, requestSession);
         });
         return;
     }
@@ -427,9 +440,8 @@ function renderUnfinishedBatch(state) {
             const selection = label === "Resume" ? [...input.files] : null;
             runImportManagementAction(async requestSession => {
                 const queuePath = getImportQueuePath(requestSession);
-                importStatus.textContent = "Checking the selected import…";
                 const current = await checkImportPath([...queuePath, batch], requestSession);
-                const fresh = await inspectUnfinishedBatch(current, requestSession);
+                const fresh = await inspectUnfinishedBatch(current, requestSession, importStatus);
                 if (fresh.plan.id !== state.plan.id || fresh.plan.version !== state.plan.version) {
                     throw new Error("The upload plan changed. Check unfinished imports again.");
                 }
@@ -443,7 +455,7 @@ function renderUnfinishedBatch(state) {
                     section.remove();
                     importStatus.textContent = label === "Delete import" ? "Unfinished import moved to trash." : "Import finalized.";
                 }
-            });
+            }, importStatus, "Checking the selected import…");
         });
         section.append(button);
     }
@@ -453,14 +465,20 @@ function renderUnfinishedBatch(state) {
 
 // Find plans only after the user asks, querying groups of pending folder IDs.
 checkUnfinishedImportsButton.addEventListener("click", () => {
+    const hours = Number(unfinishedImportRange.value);
+    const searchTime = Date.now();
+    const dateFilter = hours
+        ? ` and createdTime >= '${new Date(searchTime - hours * 60 * 60 * 1000).toISOString()}'`
+            + ` and createdTime <= '${new Date(searchTime).toISOString()}'`
+        : "";
+    unfinishedImports.replaceChildren();
     runImportManagementAction(async requestSession => {
         const queuePath = getImportQueuePath(requestSession);
-        unfinishedImports.replaceChildren();
-        importStatus.textContent = "Checking unfinished imports…";
         await checkImportPath(queuePath, requestSession);
         const queue = queuePath.at(-1);
+        unfinishedImportSummary.textContent = "Searching for batch folders…";
         const batches = await findImportFiles(
-            `'${queue.id}' in parents and mimeType = '${folderMimeType}'`, "id,name,mimeType,appProperties", requestSession
+            `'${queue.id}' in parents and mimeType = '${folderMimeType}'${dateFilter}`, "id,name,mimeType,appProperties", requestSession
         );
         let count = 0;
         for (let offset = 0; offset < batches.length; offset += 20) {
@@ -469,6 +487,7 @@ checkUnfinishedImportsButton.addEventListener("click", () => {
                 // Constrain the search to direct children of known pending batches.
                 batch => `'${batch.id}' in parents`
             ).join(" or ");
+            unfinishedImportSummary.textContent = "Searching for unfinished batches…";
             const plans = await findImportFiles(`(${parents}) and name = 'upload-plan.json'`, "parents", requestSession);
             const batchIds = new Set(plans.flatMap(
                 // Handle multiple hits in a batch with a single detailed inspection.
@@ -479,7 +498,7 @@ checkUnfinishedImportsButton.addEventListener("click", () => {
                     continue;
                 }
                 try {
-                    const state = await inspectUnfinishedBatch(batch, requestSession);
+                    const state = await inspectUnfinishedBatch(batch, requestSession, unfinishedImportSummary);
                     if (isSessionActive(requestSession)) {
                         unfinishedImports.append(renderUnfinishedBatch(state));
                     }
@@ -494,7 +513,7 @@ checkUnfinishedImportsButton.addEventListener("click", () => {
             }
         }
         if (isSessionActive(requestSession)) {
-            importStatus.textContent = count ? `Unfinished batches found: ${count}.` : "No unfinished imports found.";
+            unfinishedImportSummary.textContent = count ? `Unfinished batches found: ${count}.` : "No unfinished imports found.";
         }
-    });
+    }, unfinishedImportSummary, "Checking unfinished imports…");
 });

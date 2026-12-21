@@ -108,6 +108,8 @@ let importPicker = null;
 let pickerLoader;
 const refreshImportAccessButton = document.getElementById("refresh-import-access");
 const checkUnfinishedImportsButton = document.getElementById("check-unfinished-imports");
+const unfinishedImportRange = document.getElementById("unfinished-import-range");
+const unfinishedImportSummary = document.getElementById("unfinished-import-summary");
 const unfinishedImports = document.getElementById("unfinished-imports");
 
 
@@ -117,6 +119,7 @@ function setImportAccessControlsDisabled(disabled) {
     authorizePreservedButton.disabled = disabled;
     refreshImportAccessButton.disabled = disabled;
     checkUnfinishedImportsButton.disabled = disabled;
+    unfinishedImportRange.disabled = disabled;
     document.getElementById("check-preserved-files").disabled = disabled;
     document.getElementById("preserved-maintenance").disabled = disabled;
 }
@@ -132,6 +135,7 @@ function resetPhotoImport() {
     refreshImportAccessButton.hidden = true;
     importForm.reset();
     unfinishedImports.replaceChildren();
+    unfinishedImportSummary.textContent = "";
     document.getElementById("preserved-maintenance").hidden = true;
     document.getElementById("preserved-file-list").replaceChildren();
     document.getElementById("preserved-summary").textContent = "";
@@ -269,13 +273,15 @@ async function checkImportItem(expected, parentId, requestSession) {
     );
     if (item.id !== expected.id || item.trashed !== false
         || item.name !== expected.name || item.mimeType !== expected.mimeType
-        || (expected.version !== undefined && item.version !== expected.version)
         || (parentId && (item.parents?.length !== 1 || item.parents[0] !== parentId))
         || Object.entries(expected.appProperties ?? {}).some(
             // Compare each expected marker, including an absent marker on a legacy registry.
             ([key, value]) => item.appProperties?.[key] !== value
         )) {
         throw new Error("An import item moved or changed in Drive. Check the import location before retrying.");
+    }
+    if (expected.version !== undefined && item.version !== expected.version) {
+        throw new Error("Drive changed an import item's version during verification. The upload plan was kept.");
     }
     return item;
 }
@@ -938,14 +944,18 @@ async function readUploadPlan(file, requestSession) {
 
 
 // Verify the saved ticket against the plan and the confirmed originals before trashing the plan.
-async function retireUploadPlan(batchPath, plan, ticket, originals, requestSession, verifyBeforeCleanup) {
+async function retireUploadPlan(batchPath, plan, ticket, originals, requestSession, {
+    verifyBeforeCleanup, checkVersions = true
+} = {}) {
     const batch = batchPath.at(-1);
     const planItem = {
-        id: plan.id, name: "upload-plan.json", mimeType: "application/json", version: plan.version,
+        id: plan.id, name: "upload-plan.json", mimeType: "application/json",
+        version: checkVersions ? plan.version : undefined,
         appProperties: { importRole: "uploadPlan" }
     };
     const ticketItem = {
-        id: ticket.id, name: "metadata.json", mimeType: "application/json", version: ticket.version,
+        id: ticket.id, name: "metadata.json", mimeType: "application/json",
+        version: checkVersions ? ticket.version : undefined,
         appProperties: { importRole: "ticket" }
     };
     const [checkedPlan, checkedTicket] = await Promise.all([
@@ -977,9 +987,13 @@ async function retireUploadPlan(batchPath, plan, ticket, originals, requestSessi
     }
 
     await verifyBeforeCleanup?.(saved);
+    if (checkVersions) {
+        planItem.version = checkedPlan.version;
+        ticketItem.version = checkedTicket.version;
+    }
     await Promise.all([
-        checkImportItem({ ...ticketItem, version: checkedTicket.version }, batch.id, requestSession),
-        checkImportPath([...batchPath, { ...planItem, version: checkedPlan.version }], requestSession, "canTrash")
+        checkImportItem(ticketItem, batch.id, requestSession),
+        checkImportPath([...batchPath, planItem], requestSession, "canTrash")
     ]);
     const retired = await requestImportDrive(
         `${driveApi}/files/${encodeURIComponent(plan.id)}?fields=id,trashed`, requestSession,
@@ -1023,7 +1037,7 @@ async function inspectImportQueue(queuePath, documents, contentHash, batchFinger
         const ticket = files.find(file => file.name === "metadata.json" && file.appProperties?.importRole === "ticket");
         const plan = files.find(file => file.name === "upload-plan.json" && file.appProperties?.importRole === "uploadPlan");
         if (eligibleForResume && ticket && plan) {
-            await retireUploadPlan([...queuePath, batch], plan, ticket, files, requestSession);
+            await retireUploadPlan([...queuePath, batch], plan, ticket, files, requestSession, { checkVersions: false });
         }
         const matching = !ticket && eligibleForResume;
         if (matching && resume) {
@@ -1163,6 +1177,9 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
             throw new Error("Drive did not confirm an expected file. Retry with the same files.");
         }
         if (keepOriginal) {
+            if (verifyBeforeTicket) {
+                importStatus.textContent = "Updating the preserved files registry…";
+            }
             await recordPreservedFile(registry, {
                 sha256: hash, fileId: original.id, batchId: bundle.id, name: original.name,
                 subject: details.subject, subSubject: details.subSubject ?? null
@@ -1179,8 +1196,8 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }
+    importStatus.textContent = `Verifying ${originals.length} ${originals.length === 1 ? "file" : "files"}...`;
     await verifyBeforeTicket?.(confirmedFiles);
-    importStatus.textContent = `Finishing import… ${originals.length} of ${remaining.length} files complete.`;
     const regularHashes = originals.flatMap(
         // The ticket's aggregate checksum represents only regular imports.
         original => original.contentHash ? [original.contentHash] : []
@@ -1199,7 +1216,9 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
     const savedTicket = await createImportFile(batchPath, "ticket", {
         name: "metadata.json", mimeType: "application/json", appProperties: { importRole: "ticket" }
     }, new Blob([JSON.stringify(ticket, null, 2)]), requestSession);
-    await retireUploadPlan(batchPath, plan, savedTicket, confirmedFiles, requestSession);
+    await retireUploadPlan(batchPath, plan, savedTicket, confirmedFiles, requestSession, {
+        checkVersions: Boolean(verifyBeforeTicket)
+    });
 }
 
 

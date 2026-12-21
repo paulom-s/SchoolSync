@@ -44,7 +44,16 @@
             <button id="authorize-import-folder" type="button" hidden>Authorize import folder</button>
             <button id="authorize-preserved-files" type="button" hidden>Authorize preserved files</button>
             <button id="refresh-import-access" type="button" hidden>Recheck Drive access</button>
+            <label>Unfinished import time range
+                <select id="unfinished-import-range">
+                    <option value="1">Last hour</option>
+                    <option value="24">Last 24 hours</option>
+                    <option value="168">Last 7 days</option>
+                    <option value="" selected>Ever</option>
+                </select>
+            </label>
             <button id="check-unfinished-imports" type="button">Check unfinished imports</button>
+            <p id="unfinished-import-summary" role="status"></p>
             <div id="unfinished-imports"></div>
             <button id="check-preserved-files" type="button">Check preserved files</button>
             <p id="preserved-summary" role="status"></p>
