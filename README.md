@@ -1,10 +1,12 @@
-# SchoolSync
+# 📚 SchoolSync
 
-SchoolSync is a personal school library for organizing courses, exercises and assessments stored in Google Drive, with ChatGPT-assisted learning and document processing.
+SchoolSync is a personal school library for organizing courses, exercises and assessments stored in Google Drive, with AI-assisted learning and document processing.
+
+Designed primarily for ChatGPT Plus, SchoolSync should also work with other AI plans or assistants that provide suitable Google Drive access or task automation. To process imports, the assistant must be able to read and update the relevant Drive files. Compatibility with other services has not been tested.
 
 A public release is planned: anyone will be able to use the same website by configuring their own Google Cloud project, enabling the required APIs and signing in with their own Google account. Each user will use their own API quotas and private Drive library. This setup is not available yet.
 
-**[Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
+**[🌐 Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
 > [!WARNING]
 > **Under active development — closed testing only. Do not use SchoolSync yet.**
@@ -13,18 +15,20 @@ A public release is planned: anyone will be able to use the same website by conf
 >
 > The application requests read access to the connected Google Drive and limited write access through `drive.file`, which is not a strict folder-level boundary. Keep backups and use a dedicated test account without sensitive data.
 
-## Features
+---
+
+## ✨ Features
 
 - Sign in with Google and browse your private school library.
 - Read PDFs directly in the browser.
 - Import photos, PDFs and common office documents with subject and optional document details.
 - Skip duplicate files, preserve selected originals and recover interrupted imports.
 - Check unfinished imports and manage the preserved-file registry on demand.
-- Ask ChatGPT to organize imported material, update courses and help with revision.
+- Ask ChatGPT or a compatible AI assistant to organize imported material, update courses and help with revision.
 
 Private documents remain in Google Drive. SchoolSync runs in the browser without a dedicated backend or paid AI API.
 
-## Current progress
+## 🚀 Current progress
 - [x] Git repository, static site skeleton and GitHub Pages setup.
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
@@ -41,7 +45,9 @@ Private documents remain in Google Drive. SchoolSync runs in the browser without
 - [ ] SchoolSync structure template and library initialization.
 
 
-## Local development
+---
+
+## 🛠️ Local development
 
 Run from the repository root:
 
