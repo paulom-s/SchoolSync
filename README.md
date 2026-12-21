@@ -30,6 +30,8 @@ Private documents remain in Google Drive. SchoolSync runs in the browser without
 
 When Google Drive temporarily rate-limits a read, SchoolSync shows a countdown and makes up to four attempts. If the limit persists, wait before trying again. For an interrupted upload, use **Check unfinished imports** or retry with the same files.
 
+Avoid simultaneous imports into the same library from different devices or browser profiles. Imports are coordinated across tabs of the same browser profile only.
+
 Select **Sign in with Google** to choose a Google account. SchoolSync shows its authorization notice on first use, after revocation and when you request missing permissions. It skips the notice for routine sign-in when authorization is remembered in this browser. Access tokens stay in memory. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
 
 **Revoke Google access** clears the saved preference and asks Google to remove SchoolSync's permissions. After successful revocation, you must grant consent again the next time you sign in. No Drive documents are deleted. If revocation cannot be confirmed, open your Google Account's third-party connections, select SchoolSync and choose **Remove access**. [Google Account connections](https://myaccount.google.com/connections)
@@ -48,9 +50,9 @@ Select **Sign in with Google** to choose a Google account. SchoolSync shows its 
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
-- [x] Optional explicit Google access revocation implemented.
-- [ ] Security hardening review.
-- [ ] Simplified Drive authorization and permission checks.
+- [x] Explicit Google access revocation implemented.
+- [ ] Final security audit before public release.
+- [ ] Remaining authorization and import validation.
 - [ ] SchoolSync structure template and library initialization.
 
 
