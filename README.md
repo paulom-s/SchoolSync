@@ -5,7 +5,7 @@
 >
 > ⚠️ SchoolSync is not production-ready. Bugs, incomplete features, and potential security or privacy issues may occur. Use with caution, keep backups of important documents, and avoid using sensitive data until the project has been properly tested.
 
-SchoolSync is a personal course management and learning platform powered by Google Drive. It brings school documents and search tools together in a simple web interface.
+SchoolSync is a personal course management and learning project powered by Google Drive. Its source code and website are public, but the application is not a public service. Google sign-in is restricted to explicitly authorized OAuth test users. Each authorized user accesses their own Google Drive and must have a compatible SchoolSync folder structure. School documents remain private; public hosting does not grant access to them.
 
 <p align="center">
   <a href="https://paulom-s.github.io/SchoolSync/"><strong>🌐 Open SchoolSync →</strong></a>
