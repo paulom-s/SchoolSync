@@ -25,7 +25,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Name new batch folders `YYYY-MM-DD_Subject_XX` using the local import date and the next sequence for that date and subject. Use the full subject path for nested subjects.
 - Enforce 200,000,000 bytes per file and 500,000,000 bytes per selection before hashing or uploading. Preserve the originals.
 - Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed. Trash `upload-plan.json` only after reading back and verifying the final ticket; retry failed cleanup without reuploading. Automatic cleanup validates identity, location, type, role, content and permissions without requiring unchanged Drive versions; manual finalization retains version checks. Display verification progress and report success only after cleanup.
-- Provide manual, on-demand inspection, finalization, resume and deletion of unfinished imports. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. Validate remaining recovery and deletion scenarios.
+- Provide manual, on-demand inspection, finalization, partial recovery and deletion of unfinished imports. Enable Upload missing files only for missing or invalid originals and a nonempty selection. Ignore unrelated, duplicate and already verified selections within the existing selection size limits. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. Validate remaining recovery and deletion scenarios.
 - Check regular files by SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Check preserved files only against `SchoolSync/__imports/preserved_files.json` and update it after each confirmed upload. Mark preserved files with `keepOriginal: true` in the ticket and omit their per-file hashes.
 - Let users select both categories for the same file. Leave the preserved registry untouched for regular-only imports.
 - Use a version 2 preserved registry with file and batch IDs, SHA-256, display name and original subject values. Accept only `version` and `files` at the registry root. Reject unsupported formats without rewriting them. Do not scan or register historical library files.
@@ -112,7 +112,9 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Bounded read retries validated with targeted simulations; live rate-limit behavior has not been tested.
 - [x] Explicit Google access revocation manually validated.
 - [ ] Validate full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation.
-- [ ] Validate remaining interruption and recovery scenarios. Cross-device concurrent imports are a documented limitation.
+- [x] Manual interruption recovery by refreshing during uploads validated.
+- [ ] Validate partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end ChatGPT processing. Cross-device concurrent imports are a documented limitation.
+- [ ] Validate unified Picker authorization after revocation, including mixed folder/file selection and partial or cancelled selection.
 - [ ] Review Cloud key restrictions and previously published identifiers during individual configuration migration.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
