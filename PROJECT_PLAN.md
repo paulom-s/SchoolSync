@@ -25,12 +25,12 @@ A personal school library for browsing, importing, organizing and searching cour
 - Name new batch folders `YYYY-MM-DD_Subject_XX` using the local import date and the next sequence for that date and subject. Use the full subject path for nested subjects.
 - Enforce 200,000,000 bytes per file and 500,000,000 bytes per selection before hashing or uploading. Preserve the originals.
 - Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed. Trash `upload-plan.json` only after reading back and verifying the final ticket; retry failed cleanup without reuploading. Automatic cleanup validates identity, location, type, role, content and permissions without requiring unchanged Drive versions; manual finalization retains version checks. Display verification progress and report success only after cleanup.
-- Provide manual, on-demand inspection, finalization, partial recovery and deletion of unfinished imports. Enable Upload missing files only for missing or invalid originals and a nonempty selection. Ignore unrelated, duplicate and already verified selections within the existing selection size limits. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. Validate remaining recovery and deletion scenarios.
+- Provide manual, on-demand inspection, finalization, partial recovery and deletion of unfinished imports. Enable Upload missing files only for missing or invalid originals and a nonempty selection. Ignore unrelated, duplicate and already verified selections within the existing selection size limits. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. Recovery and deletion scenarios validated.
 - Check regular files by SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Check preserved files only against `SchoolSync/__imports/preserved_files.json` and update it after each confirmed upload. Mark preserved files with `keepOriginal: true` in the ticket and omit their per-file hashes.
 - Let users select both categories for the same file. Leave the preserved registry untouched for regular-only imports.
 - Use a version 2 preserved registry with file and batch IDs, SHA-256, display name and original subject values. Accept only `version` and `files` at the registry root. Reject unsupported formats without rewriting them. Do not scan or register historical library files.
 - Offer on-demand registry maintenance with local search and filters, bounded direct file checks and a version-checked grouped update. Keep entries when Drive cannot confirm their status. When deleting unfinished batches, remove only owned registry entries with confirmed trash status. Retry incomplete registry cleanup through maintenance.
-- Store explicit null optional fields and per-file preservation booleans in new upload plans and tickets. Record the ticket creation timestamp in `createdAt`. Keep read compatibility with older plans and tickets that omit the optional fields or preservation booleans. Validate rename, trash and inaccessible-file scenarios.
+- Store explicit null optional fields and per-file preservation booleans in new upload plans and tickets. Record the ticket creation timestamp in `createdAt`. Keep read compatibility with older plans and tickets that omit the optional fields or preservation booleans. Rename, trash and inaccessible-file scenarios validated.
 - Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
 - Serialize imports to the same queue across tabs of the same browser profile. Avoid simultaneous imports into the same library from different devices or browser profiles; no distributed locking is planned. Retain the existing OAuth scopes and folder authorization checks.
 
@@ -39,7 +39,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Read queued images and metadata, transcribe and correct content, apply the relevant school instructions and format documents.
 - Identify the appropriate existing document; merge or update it without duplication and preserve the existing hierarchy.
 - Keep original imports until the output has been verified; report processing results and errors.
-- Validate the queue integration end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
+- Queue integration validated end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
 
 ### 4. Search
 - Extract PDF text using PDF.js and build an incremental local index with IndexedDB.
@@ -66,8 +66,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Start Google authorization only after a user click. Use the standard Google account chooser for routine sign-in. The saved browser preference determines whether to show SchoolSync's notice and contains no account identifier. Google returns granted scopes after authorization. At token expiry, cancel pending requests, clear the library and offer manual sign-in.
 - “Revoke Google access” is the only disconnection action. Enable it only with an unexpired access token and at least one granted Drive scope. It confirms that SchoolSync's Google permissions will be removed, the session will end, renewed consent will be required, and Drive documents will remain intact. Clear the saved connection preference on confirmation, reuse local session cleanup and pass the current in-memory token to Google Identity Services `google.accounts.oauth2.revoke()`. Disable sign-in while awaiting the callback. Report success only when Google returns `successful: true`. On error or after 30 seconds without confirmation, explain that access may remain authorized and direct the user to the Google Account's third-party connections. The CSP permits the SDK's specific OAuth revocation endpoint. Token expiration and page closure do not trigger revocation. No additional OAuth scopes or Drive requests are required.
 - Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before public distribution.
-- Local, version-pinned PDF.js and a restrictive meta CSP are in place. Validate the Google sign-in, Picker, Drive import and PDF viewer flows under this policy before marking the hardening milestone complete. Use the official PDF.js 6.5.438 legacy distribution in `vendor/pdfjs/6.5.438/`. Its verified archive SHA-256 is `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`. Verify upstream advisories, archive integrity, runtime resources and licenses on upgrades. The meta CSP permits WebAssembly decoding and pins the Picker stylesheet by hash; verify official stylesheet changes before updating the hash. Meta CSP cannot enforce `frame-ancestors` or report-only mode.
-- Direct authenticated Drive requests use a shared HTTPS origin and path allowlist and reject redirects. Google Picker continues to use its SDK authorization. Verify navigation, PDF downloads and imports with an authorized account.
+- Local, version-pinned PDF.js and a restrictive meta CSP are in place. Google sign-in, Picker, Drive import and PDF viewer flows validated under this policy. Use the official PDF.js 6.5.438 legacy distribution in `vendor/pdfjs/6.5.438/`. Its verified archive SHA-256 is `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`. Verify upstream advisories, archive integrity, runtime resources and licenses on upgrades. The meta CSP permits WebAssembly decoding and pins the Picker stylesheet by hash; verify official stylesheet changes before updating the hash. Meta CSP cannot enforce `frame-ancestors` or report-only mode.
+- Direct authenticated Drive requests use a shared HTTPS origin and path allowlist and reject redirects. Google Picker continues to use its SDK authorization. Navigation, PDF downloads and imports validated with an authorized account.
 
 ### 8. Simplified Google Drive authorization
 - Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
@@ -76,7 +76,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - In read-only mode, keep **Manage imports** available. Open the usual import page with operational controls disabled and show the write-permission warning with a reauthorization button inside the page. Offer explicit reauthorization when Google reports refused permissions and report genuine sign-in failures separately.
 - After sign-in with both OAuth scopes, check `isAppAuthorized` and `canAddChildren` on both `__imports` and `__pendings`, and `isAppAuthorized` and `canEdit` on an existing `preserved_files.json`. Show the top-level **Authorize import access** button when access is incomplete. Only a click opens the filtered Google Picker view with grantable items still missing authorization. Enable multiple selection where available, validate returned IDs and recheck grants after Picker closes, including on cancellation. Hide the button when all required access is confirmed. Drive owner permissions must be granted separately. When the registry is absent, leave its creation to the existing validated import path.
 - SchoolSync can read the entire Drive. Google grants write access to explicitly authorized or app-created files and folders, subject to the user's Drive permissions. Authorization of an existing folder does not extend to its existing children. SchoolSync restricts import mutations to the validated `SchoolSync/__imports` hierarchy through application-level checks. Deletion uses trash only. SchoolSync never permanently deletes files or empties the Drive trash.
-- Imports verify the destination path and write permissions before starting or resuming uploads. Individual files use that batch-level check, so a folder move after validation may go undetected until the next metadata operation. Other creates, registry updates and plan cleanup still revalidate their targets. Validate moved or unauthorized targets and automatic finalization. New batches reserve IDs in groups of up to 1,000 per request; plan and ticket validation reads run in parallel.
+- Imports verify the destination path and write permissions before starting or resuming uploads. Individual files use that batch-level check, so a folder move after validation may go undetected until the next metadata operation. Other creates, registry updates and plan cleanup still revalidate their targets. Moved or unauthorized targets and automatic finalization validated. New batches reserve IDs in groups of up to 1,000 per request; plan and ticket validation reads run in parallel.
 
 ### 9. SchoolSync library initialization
 - Include a versioned `structure.json` template in the public repository describing the standard SchoolSync folder hierarchy, with generic instruction document templates where needed. Exclude personal documents, account information, private identifiers and user-specific content.
@@ -87,12 +87,11 @@ A personal school library for browsing, importing, organizing and searching cour
 - Validate initialization, authorization and import behavior on desktop and mobile.
 
 ### Implementation priorities
-1. Complete remaining import and authorization validation (sections 2, 3 and 8).
-2. Individual Google Cloud configuration (section 6), including credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
-3. Library initialization (section 9).
-4. Local search and indexing (section 4).
-5. Interface design and ergonomics (section 5).
-6. Final security audit, desktop/mobile and independent-account validation, documentation and public release decision.
+1. Individual Google Cloud configuration (section 6), including credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
+2. Library initialization (section 9).
+3. Local search and indexing (section 4).
+4. Interface design and ergonomics (section 5).
+5. Final security audit, desktop/mobile and independent-account validation, documentation and public release decision.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -111,10 +110,10 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 ## Remaining implementation checks
 - [x] Bounded read retries validated with targeted simulations; live rate-limit behavior has not been tested.
 - [x] Explicit Google access revocation manually validated.
-- [ ] Validate full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation.
+- [x] Full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation validated.
 - [x] Manual interruption recovery by refreshing during uploads validated.
-- [ ] Validate partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end ChatGPT processing. Cross-device concurrent imports are a documented limitation.
-- [ ] Validate unified Picker authorization after revocation, including mixed folder/file selection and partial or cancelled selection.
+- [x] Partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end ChatGPT processing validated. Cross-device concurrent imports are a documented limitation.
+- [x] Unified Picker authorization after revocation validated, including mixed folder/file selection and partial or cancelled selection.
 - [ ] Review Cloud key restrictions and previously published identifiers during individual configuration migration.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
@@ -131,11 +130,11 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Unified Drive import access setup.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
-- [x] ChatGPT processing workflow established; new queue integration to validate.
+- [x] ChatGPT processing workflow and queue integration validated.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
 - [x] Explicit Google access revocation implemented.
 - [ ] Final security audit before public release.
-- [ ] Remaining authorization and import validation.
+- [x] Authorization and import validation.
 - [ ] SchoolSync structure template and library initialization.
