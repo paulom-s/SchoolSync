@@ -5,6 +5,8 @@
 >
 > ⚠️ By using SchoolSync, you authorize the application to read the entire Google Drive of the connected account (`drive.readonly`). Write and delete operations are intended to be limited to the SchoolSync folder. However, the `drive.file` permission also allows access to files created by or explicitly authorized for the application, and is not a strict folder-level security boundary.
 >
+> Authentication is handled by Google through Google Identity Services. SchoolSync is designed to operate directly in the browser, displaying and transferring documents through the Google Drive API without storing credentials or personal documents on a SchoolSync server. Google Drive remains the primary storage location. This does not exclude temporary browser processing or local caching, and the absence of unintended data storage or disclosure has not been independently verified.
+>
 > SchoolSync is still under active development and is not production-ready. Bugs, data loss, and security or privacy issues may occur. **Use is currently discouraged and entirely at your own risk.** If you choose to use it, keep backups of important documents and preferably use a dedicated Google account without sensitive data.
 
 SchoolSync is a personal course management and learning project powered by Google Drive. Its source code and website are public, but the application is not a public service. Google sign-in is restricted to explicitly authorized OAuth test users. Each authorized user accesses their own Google Drive and must have a compatible SchoolSync folder structure. School documents remain private; public hosting does not grant access to them.
