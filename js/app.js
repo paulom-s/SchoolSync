@@ -2,8 +2,9 @@ let session = null;
 let expirationTimer;
 let signInAttempt = 0;
 let reconsiderDrivePermissions = false;
+const googleConnectionPreference = "schoolsync.googleConnection";
 const signInButton = document.getElementById("google-sign-in");
-const signOutButton = document.getElementById("google-sign-out");
+const revokeAccessButton = document.getElementById("google-revoke-access");
 const grantDrivePermissionsButton = document.getElementById("grant-drive-permissions");
 const driveAuthorizationNotice = document.getElementById("drive-authorization-notice");
 const driveReadScope = "https://www.googleapis.com/auth/drive.readonly";
@@ -25,10 +26,39 @@ const library = document.getElementById("library");
 let activePdf = null;
 
 
+// Save or clear the non-sensitive authorization preference.
+function rememberGoogleConnection(remember) {
+    try {
+        if (remember) {
+            localStorage.setItem(googleConnectionPreference, "true");
+        } else {
+            localStorage.removeItem(googleConnectionPreference);
+        }
+    } catch {
+        // Authorization still works when browser storage is unavailable.
+    }
+}
+
+
+// Require a usable token with at least one of the requested Drive permissions.
+function canRevokeGoogleAccess() {
+    return Boolean(session?.token && session.hasGrantedPermission && Date.now() < session.expiresAt);
+}
+
+
+// Clear any restored button state when the page has no eligible session.
+window.addEventListener("pageshow", () => {
+    if (!canRevokeGoogleAccess()) {
+        revokeAccessButton.disabled = true;
+    }
+});
+
+
 // Clear local authentication and library state, and cancel pending Drive requests.
 function disconnect(message) {
     const previousSession = session;
     session = null;
+    revokeAccessButton.disabled = true;
     signInAttempt++;
     driveAuthorizationNotice.close();
     navigationRequest++;
@@ -37,6 +67,7 @@ function disconnect(message) {
     previousSession?.controller.abort();
     previousSession?.reservedImportIds.clear();
     if (previousSession) {
+        previousSession.token = null;
         previousSession.importDestination = null;
         previousSession.importAuthorized = false;
     }
@@ -47,7 +78,6 @@ function disconnect(message) {
     document.getElementById("file-list").replaceChildren();
     document.getElementById("back-button").disabled = true;
     signInButton.disabled = false;
-    signOutButton.disabled = true;
     grantDrivePermissionsButton.hidden = true;
     grantDrivePermissionsButton.disabled = false;
     authStatus.textContent = message;
@@ -70,6 +100,7 @@ function isSessionActive(requestSession) {
 
 // Display the permissions currently available to the user.
 function showDrivePermissions() {
+    revokeAccessButton.disabled = !canRevokeGoogleAccess();
     grantDrivePermissionsButton.hidden = Boolean(session?.canUpload);
     grantDrivePermissionsButton.disabled = false;
     authStatus.textContent = !session?.canRead
@@ -84,6 +115,7 @@ function requestDriveAuthorization(reconsider) {
     const attempt = ++signInAttempt;
     const reopenImports = reconsider && !importForm.hidden;
     signInButton.disabled = true;
+    revokeAccessButton.disabled = true;
     grantDrivePermissionsButton.disabled = true;
     authStatus.textContent = reconsider ? "Requesting Google Drive permissions…" : "Signing in…";
 
@@ -124,16 +156,19 @@ function requestDriveAuthorization(reconsider) {
                 }
 
                 const canRead = Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveReadScope);
-                const canUpload = canRead && google.accounts.oauth2.hasGrantedAllScopes(response, driveFileScope);
+                const hasFileAccess = Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveFileScope);
+                const canUpload = canRead && hasFileAccess;
                 disconnect("");
                 session = {
                     reservedImportIds: new Map(),
                     token: response.access_token,
                     canRead,
                     canUpload,
+                    hasGrantedPermission: canRead || hasFileAccess,
                     expiresAt: Date.now() + lifetime,
                     controller: new AbortController()
                 };
+                rememberGoogleConnection(canRead);
                 const authorizedSession = session;
                 // Expire only the session that scheduled this timer.
                 expirationTimer = setTimeout(() => {
@@ -141,7 +176,6 @@ function requestDriveAuthorization(reconsider) {
                 }, lifetime);
 
                 signInButton.disabled = true;
-                signOutButton.disabled = false;
                 library.hidden = !canRead;
                 showDrivePermissions();
                 if (canRead) {
@@ -167,8 +201,20 @@ function showDriveAuthorizationNotice(reconsider) {
 }
 
 
-// Prepare initial sign-in after the user reads the notice.
-signInButton.addEventListener("click", () => showDriveAuthorizationNotice(false));
+// Show the notice unless a prior authorization is remembered in this browser.
+signInButton.addEventListener("click", () => {
+    let remembered = false;
+    try {
+        remembered = localStorage.getItem(googleConnectionPreference) === "true";
+    } catch {
+        // Show the notice when browser storage is unavailable.
+    }
+    if (remembered) {
+        requestDriveAuthorization(false);
+    } else {
+        showDriveAuthorizationNotice(false);
+    }
+});
 
 
 // Offer reauthorization through the same notice.
@@ -186,9 +232,47 @@ document.getElementById("continue-drive-authorization").addEventListener("click"
 });
 
 
-// Sign out of SchoolSync and remove the current library from view.
-signOutButton.addEventListener("click", () => {
-    disconnect("Signed out. Sign in with Google to access your library.");
+// End the local session and wait for Google to confirm revocation.
+revokeAccessButton.addEventListener("click", async () => {
+    if (!isSessionActive(session) || !canRevokeGoogleAccess()) {
+        revokeAccessButton.disabled = true;
+        return;
+    }
+    if (revokeAccessButton.disabled || !window.confirm(
+        "SchoolSync’s Google permissions will be revoked and your current session will end. "
+        + "You’ll need to grant consent again the next time you sign in. No Drive documents will be deleted."
+    )) {
+        return;
+    }
+
+    rememberGoogleConnection(false);
+    if (!isSessionActive(session) || !canRevokeGoogleAccess()) {
+        revokeAccessButton.disabled = true;
+        return;
+    }
+    const token = session.token;
+    disconnect("Revoking Google access…");
+    signInButton.disabled = true;
+
+    let confirmed = false;
+    let revocationTimer;
+    try {
+        // Treat a missing callback as an unconfirmed revocation after 30 seconds.
+        confirmed = await new Promise((resolve) => {
+            revocationTimer = setTimeout(() => resolve(false), 30_000);
+            // Only an explicit success response confirms revocation.
+            google.accounts.oauth2.revoke(token, (response) => resolve(response?.successful === true));
+        });
+    } catch {
+        // A missing SDK or a synchronous SDK error leaves revocation unconfirmed.
+    } finally {
+        clearTimeout(revocationTimer);
+        authStatus.textContent = confirmed
+            ? "Google access revoked. Sign in again to grant new permissions."
+            : "SchoolSync is disconnected. Google access may still be authorized. To remove it manually, "
+                + "open Third-party connections in your Google Account, select SchoolSync and choose Remove access.";
+        signInButton.disabled = false;
+    }
 });
 
 

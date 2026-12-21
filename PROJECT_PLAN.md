@@ -16,7 +16,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Sign in with Google and locate the SchoolSync root folder.
 - Browse folders, navigate back and open PDF files.
 - Improve navigation with the current path, sorting and Drive pagination.
-- Add sign-out, token expiration handling and clear error states.
+- Remember the authorization preference and handle token expiration with manual sign-in.
 - Integrate a PDF reader into the website.
 
 ### 2. Document imports
@@ -61,24 +61,22 @@ A personal school library for browsing, importing, organizing and searching cour
 - Validate the setup, authentication and import workflow on desktop and mobile before making this distribution model available. Retain the experimental-use and privacy warnings; individual projects do not eliminate Google OAuth requirements or application security risks.
 
 ### 7. Security hardening and OAuth session management
-- Keep the existing session model: OAuth access tokens in memory only, local sign-out and expiration handling (typically one hour), cancellation of pending requests and clearing the displayed library. Google sign-in sessions and previously granted consent are separate from access-token expiration.
+- Keep OAuth access tokens in memory only. Save a boolean authorization preference in localStorage after authorization with read access, including read-only grants. Clear it if a new token lacks read access. Google sign-in sessions and previously granted consent are separate from access-token expiration.
 - No separate SchoolSync authentication or two-factor system is planned.
-- Local sign-out clears session state; a copied access token may remain usable until expiration.
-- Retain the current convenient sign-in and sign-out behavior for normal personal use. Automatic inactivity logout and mandatory revocation at every sign-out are not required at this stage.
-- Implement an optional explicit “Revoke Google access” action for suspected compromise. Use Google Identity Services `google.accounts.oauth2.revoke()` while the token is available, handle the result, and clear local session state. Explain that revocation can remove the OAuth grant and require renewed consent; it does not necessarily require re-entering the Google password. Do not rely on page-close requests for guaranteed revocation.
+- Start Google authorization only after a user click. Use the standard Google account chooser for routine sign-in. The saved browser preference determines whether to show SchoolSync's notice and contains no account identifier. Google returns granted scopes after authorization. At token expiry, cancel pending requests, clear the library and offer manual sign-in.
+- “Revoke Google access” is the only disconnection action. Enable it only with an unexpired access token and at least one granted Drive scope. It confirms that SchoolSync's Google permissions will be removed, the session will end, renewed consent will be required, and Drive documents will remain intact. Clear the saved connection preference on confirmation, reuse local session cleanup and pass the current in-memory token to Google Identity Services `google.accounts.oauth2.revoke()`. Disable sign-in while awaiting the callback. Report success only when Google returns `successful: true`. On error or after 30 seconds without confirmation, explain that access may remain authorized and direct the user to the Google Account's third-party connections. The CSP permits the SDK's specific OAuth revocation endpoint. Token expiration and page closure do not trigger revocation. No additional OAuth scopes or Drive requests are required.
 - Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before public distribution.
 - Local, version-pinned PDF.js and a restrictive meta CSP are in place. Validate the Google sign-in, Picker, Drive import and PDF viewer flows under this policy before marking the hardening milestone complete. Use the official PDF.js 6.5.438 legacy distribution in `vendor/pdfjs/6.5.438/`. Its verified archive SHA-256 is `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`. Verify upstream advisories, archive integrity, runtime resources and licenses on upgrades. The meta CSP permits WebAssembly decoding and pins the Picker stylesheet by hash; verify official stylesheet changes before updating the hash. Meta CSP cannot enforce `frame-ancestors` or report-only mode.
 - Direct authenticated Drive requests use a shared HTTPS origin and path allowlist and reject redirects. Google Picker continues to use its SDK authorization. Verify navigation, PDF downloads and imports with an authorized account.
 
 ### 8. Simplified Google Drive authorization
 - Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
-- Show a security and privacy notice before initial authorization and reauthorization. Present three concise sections: Permissions, Google verification, and Security & risks. Explain the requested permissions, the limits of safeguards, backups, and the unverified-app warning expected during closed testing, including Google's Back to safety and Continue options. Open Google OAuth only after the user continues.
+- Show a security and privacy notice before first authorization, after revocation and when the user explicitly requests missing permissions. Present three concise sections: Permissions, Google verification, and Security & risks. Explain the requested permissions, the limits of safeguards, backups, and the unverified-app warning expected during closed testing, including Google's Back to safety and Continue options. When the notice applies, open Google OAuth after the user continues.
 - Check the granted scopes with Google Identity Services `hasGrantedAllScopes()` after each token response. Require read access for the library and both scopes for import management and Drive mutations. Offer explicit reauthorization for incomplete grants and keep the available access when a retry is declined without a new token. Clear permission state with the session.
 - In read-only mode, keep **Manage imports** available. Open the usual import page with operational controls disabled and show the write-permission warning with a reauthorization button inside the page. Offer explicit reauthorization when Google reports refused permissions and report genuine sign-in failures separately.
 - Keep the existing folder authorization checks and use Google Picker when explicit access to pre-existing files or folders is required. Selecting a folder does not automatically grant write access to all existing descendants under `drive.file`.
 - Restrict application write and delete operations to the selected SchoolSync library. Verify the destination and permissions before mutations; handle missing or denied permissions without broadening scopes.
 - Imports verify the destination path and write permissions before starting or resuming uploads. Individual files use that batch-level check, so a folder move after validation may go undetected until the next metadata operation. Other creates, registry updates and plan cleanup still revalidate their targets. Validate moved or unauthorized targets and automatic finalization. New batches reserve IDs in groups of up to 1,000 per request; plan and ticket validation reads run in parallel.
-- Preserve the existing sign-out button for local session cleanup and provide a separate optional “Revoke Google access” action as described in section 7.
 
 ### 9. SchoolSync library initialization
 - Include a versioned `structure.json` template in the public repository describing the standard SchoolSync folder hierarchy, with generic instruction document templates where needed. Exclude personal documents, account information, private identifiers and user-specific content.
@@ -90,7 +88,7 @@ A personal school library for browsing, importing, organizing and searching cour
 
 ### Implementation priorities
 1. Security hardening (section 7), including Git history and dependency review.
-2. Session management: retain existing sign-out and add optional explicit Google access revocation.
+2. Validate explicit Google access revocation with an authorized account.
 3. Individual Google Cloud configuration (section 6), including replacement or revocation of the previously published Picker API key as appropriate.
 4. Validate Drive authorization and mutation protections (section 8).
 5. Library initialization (section 9).
@@ -108,7 +106,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - Internal instruction and index names beginning with `__` are hidden from library navigation.
 
 ## Remaining implementation checks
-- [ ] Validate full and partial OAuth consent, repeated refusals and permission reset on sign-out or expiration.
+- [ ] Validate full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation.
 - [ ] Add bounded retry/backoff for quota errors; review concurrent operations and interruption handling.
 - [ ] Review logs for private data or tokens, dependency advisories, Git history, Cloud key restrictions and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
@@ -119,7 +117,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
-- [x] Handle sign-out and token expiry.
+- [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
 - [x] Partial OAuth consent, read-only mode and authorization notices.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
@@ -127,6 +125,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
-- [ ] Security hardening review; optional explicit Google access revocation.
+- [x] Optional explicit Google access revocation implemented.
+- [ ] Security hardening review.
 - [ ] Simplified Drive authorization and permission checks.
 - [ ] SchoolSync structure template and library initialization.

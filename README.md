@@ -28,14 +28,16 @@ A public release is planned: anyone will be able to use the same website by conf
 
 Private documents remain in Google Drive. SchoolSync runs in the browser without a dedicated backend or paid AI API.
 
-SchoolSync explains permissions and risks before Google authorization. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
+Select **Sign in with Google** to choose a Google account. SchoolSync shows its authorization notice on first use, after revocation and when you request missing permissions. It skips the notice for routine sign-in when authorization is remembered in this browser. Access tokens stay in memory. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
+
+**Revoke Google access** clears the saved preference and asks Google to remove SchoolSync's permissions. After successful revocation, you must grant consent again the next time you sign in. No Drive documents are deleted. If revocation cannot be confirmed, open your Google Account's third-party connections, select SchoolSync and choose **Remove access**. [Google Account connections](https://myaccount.google.com/connections)
 
 ## 🚀 Current progress
 - [x] Git repository, static site skeleton and GitHub Pages setup.
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
-- [x] Handle sign-out and token expiry.
+- [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
 - [x] Partial OAuth consent, read-only mode and authorization notices.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
@@ -43,7 +45,8 @@ SchoolSync explains permissions and risks before Google authorization. Read-only
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
-- [ ] Security hardening review; optional explicit Google access revocation.
+- [x] Optional explicit Google access revocation implemented.
+- [ ] Security hardening review.
 - [ ] Simplified Drive authorization and permission checks.
 - [ ] SchoolSync structure template and library initialization.
 

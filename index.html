@@ -10,7 +10,7 @@
         object-src 'none';
         script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://apis.google.com/js/api.js https://apis.google.com/js/rpc.js https://apis.google.com/_/scs/abc-static/_/js/;
         style-src 'self' https://accounts.google.com/gsi/style 'sha256-O5RJqRuy+/mksltO9mWs9LuNKQs/41ZS8QoMC9SP/Fg=';
-        connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/;
+        connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/;
         frame-src https://accounts.google.com/gsi/ https://docs.google.com/picker https://docs.google.com/picker/;
         worker-src 'self';
         img-src 'self';
@@ -28,7 +28,7 @@
 <body>
 <h1>SchoolSync</h1>
     <button id="google-sign-in">Sign in with Google</button>
-    <button id="google-sign-out" disabled>Sign out</button>
+    <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
     <button id="grant-drive-permissions" type="button" hidden>Grant missing permissions</button>
     <dialog id="drive-authorization-notice" aria-labelledby="drive-authorization-title">
         <h2 id="drive-authorization-title">Before connecting to Google Drive</h2>
