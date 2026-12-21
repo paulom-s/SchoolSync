@@ -1,7 +1,7 @@
 # SchoolSync — Project plan (V3.0)
 
 ## Purpose
-A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. ChatGPT assists with course processing and learning on demand. Access is intended for personal use and may be extended to explicitly authorized OAuth test users, each using their own Drive and compatible SchoolSync folder structure. Public source code and hosting do not imply public access to the application.
+A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. ChatGPT assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
 
 ## Architecture
 - Public source code and static hosting on GitHub Pages.
@@ -72,7 +72,7 @@ A personal school library for browsing, importing, organizing and searching cour
 
 ### 8. Simplified Google Drive authorization
 - Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
-- Show a security and privacy notice before initial authorization and reauthorization. Explain the requested permissions, the limits of the safeguards, the recommendation to keep backups, and the unverified-app warning expected during closed testing. Open Google OAuth only after the user continues.
+- Show a security and privacy notice before initial authorization and reauthorization. Present three concise sections: Permissions, Google verification, and Security & risks. Explain the requested permissions, the limits of safeguards, backups, and the unverified-app warning expected during closed testing, including Google's Back to safety and Continue options. Open Google OAuth only after the user continues.
 - Check the granted scopes with Google Identity Services `hasGrantedAllScopes()` after each token response. Require read access for the library and both scopes for import management and Drive mutations. Offer explicit reauthorization for incomplete grants and keep the available access when a retry is declined without a new token. Clear permission state with the session.
 - In read-only mode, keep **Manage imports** available. Open the usual import page with operational controls disabled and show the write-permission warning with a reauthorization button inside the page. Offer explicit reauthorization when Google reports refused permissions and report genuine sign-in failures separately.
 - Keep the existing folder authorization checks and use Google Picker when explicit access to pre-existing files or folders is required. Selecting a folder does not automatically grant write access to all existing descendants under `drive.file`.
@@ -92,7 +92,7 @@ A personal school library for browsing, importing, organizing and searching cour
 1. Security hardening (section 7), including Git history and dependency review.
 2. Session management: retain existing sign-out and add optional explicit Google access revocation.
 3. Individual Google Cloud configuration (section 6), including replacement or revocation of the previously published Picker API key as appropriate.
-4. Simplified Drive authorization (section 8).
+4. Validate Drive authorization and mutation protections (section 8).
 5. Library initialization (section 9).
 
 ## Learning workflow
@@ -120,6 +120,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
 - [x] Handle sign-out and token expiry.
+- [x] Partial OAuth consent, read-only mode and authorization notices.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] ChatGPT processing workflow established; new queue integration to validate.
