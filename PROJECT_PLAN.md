@@ -69,6 +69,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
 - Keep the existing folder authorization checks and use Google Picker when explicit access to pre-existing files or folders is required. Selecting a folder does not automatically grant write access to all existing descendants under `drive.file`.
 - Restrict application write and delete operations to the selected SchoolSync library. Verify the destination and permissions before mutations; handle missing or denied permissions without broadening scopes.
+- Imports verify the destination path and write permissions before starting or resuming uploads. Photos use that batch-level check, so a folder move after validation may go undetected until the next metadata operation. Other creates, registry updates and plan cleanup still revalidate their targets. Manual validation of imports, retries and moved or unauthorized targets is pending.
 - Preserve the existing sign-out button for local session cleanup and provide a separate optional “Revoke Google access” action as described in section 7.
 
 ### 9. SchoolSync library initialization

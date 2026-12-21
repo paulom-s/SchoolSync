@@ -225,28 +225,57 @@ closeDocumentImportButton.addEventListener("click", () => {
 });
 
 
-// Revalidate the cached folder and its parent directly before granting or using access.
-async function checkCachedImportFolder(requestSession) {
+// Build the expected queue path from the IDs resolved for this session.
+function getImportQueuePath(requestSession) {
     const destination = requestSession.importDestination;
     if (!destination) {
         throw new Error("The import folder has not been resolved yet.");
     }
-    const [folder, parent] = await Promise.all([
-        requestImportDrive(
-            `${driveApi}/files/${encodeURIComponent(destination.id)}?fields=id,name,mimeType,parents,trashed,isAppAuthorized,capabilities(canAddChildren)`,
-            requestSession
-        ),
-        requestImportDrive(
-            `${driveApi}/files/${encodeURIComponent(destination.parentId)}?fields=name,mimeType,parents,trashed`,
-            requestSession
-        )
-    ]);
-    if (folder.trashed || parent.trashed || folder.name !== "pending" || parent.name !== "__imports"
-        || folder.mimeType !== folderMimeType || parent.mimeType !== folderMimeType
-        || !folder.parents?.includes(destination.parentId) || !parent.parents?.includes(requestSession.rootFolderId)) {
-        throw new Error("The import folder moved or changed. Reopen the import page to resolve it again.");
+    return [
+        { id: destination.parentId, name: "__imports", mimeType: folderMimeType },
+        { id: destination.id, name: "pending", mimeType: folderMimeType }
+    ];
+}
+
+
+// Verify the identity and direct parent of one Drive item against the expected path.
+async function checkImportItem(expected, parentId, requestSession) {
+    const item = await requestImportDrive(
+        `${driveApi}/files/${encodeURIComponent(expected.id)}?fields=id,name,mimeType,parents,trashed,version,appProperties,isAppAuthorized,capabilities(canAddChildren,canEdit,canTrash)`,
+        requestSession
+    );
+    if (item.id !== expected.id || item.trashed !== false
+        || item.name !== expected.name || item.mimeType !== expected.mimeType
+        || (expected.version !== undefined && item.version !== expected.version)
+        || (parentId && (item.parents?.length !== 1 || item.parents[0] !== parentId))
+        || Object.entries(expected.appProperties ?? {}).some(
+            // Compare each expected marker, including an absent marker on a legacy registry.
+            ([key, value]) => item.appProperties?.[key] !== value
+        )) {
+        throw new Error("An import item moved or changed in Drive. Check the import location before retrying.");
     }
-    return folder;
+    return item;
+}
+
+
+// Verify every link to the active root and require the target's current mutation permission.
+async function checkImportPath(path, requestSession, capability) {
+    const items = [{ id: requestSession.rootFolderId, name: "SchoolSync", mimeType: folderMimeType }, ...path];
+    const checked = await Promise.all(items.map(
+        // Check the whole path against its expected IDs without using previously read permissions.
+        (item, index) => checkImportItem(item, items[index - 1]?.id, requestSession)
+    ));
+    const target = checked.at(-1);
+    if (capability && (!requestSession.canUpload || !target.isAppAuthorized || !target.capabilities?.[capability])) {
+        throw new Error("Drive no longer allows this import operation. Check the file or folder authorization and retry.");
+    }
+    return target;
+}
+
+
+// Revalidate the cached queue path before granting or using access.
+async function checkCachedImportFolder(requestSession) {
+    return checkImportPath(getImportQueuePath(requestSession), requestSession);
 }
 
 
@@ -530,14 +559,50 @@ async function requestImportDrive(url, requestSession, options = {}, expectedSta
 }
 
 
-// Create a file using the same reserved ID when retrying an uncertain upload.
-async function createImportFile(parentId, key, metadata, media, requestSession) {
-    const reservation = `${parentId}/${key}`;
-    let id = requestSession.reservedImportIds.get(reservation);
+// Reserve missing IDs together and keep each ID associated with its parent and import key.
+async function reserveImportIds(destinationId, batchFingerprint, resumedBatchId, childKeys, registryFolderId, requestSession) {
+    const reservations = requestSession.reservedImportIds;
+    const batchKey = `${destinationId}/${batchFingerprint}`;
+    let batchId = resumedBatchId ?? reservations.get(batchKey);
+    const missingChildKeys = childKeys.filter(
+        // Keep any ID already reserved for this child during a previous attempt.
+        key => !batchId || !reservations.has(`${batchId}/${key}`)
+    );
+    const registryKey = registryFolderId && `${registryFolderId}/preserved-files`;
+    const needsRegistryId = Boolean(registryKey) && !reservations.has(registryKey);
+    const count = missingChildKeys.length + Number(!batchId) + Number(needsRegistryId);
+    const ids = [];
+    for (let remaining = count; remaining > 0; remaining -= 1000) {
+        const requestCount = Math.min(remaining, 1000);
+        const generated = await requestImportDrive(`${driveApi}/files/generateIds?count=${requestCount}`, requestSession);
+        if (!Array.isArray(generated.ids) || generated.ids.length !== requestCount) {
+            throw new Error("Drive did not reserve all expected import IDs. Try again with the same files.");
+        }
+        ids.push(...generated.ids);
+    }
+    if (new Set(ids).size !== count || ids.some(id => typeof id !== "string" || !id)) {
+        throw new Error("Drive returned invalid import IDs. Try again with the same files.");
+    }
+
+    if (!batchId) {
+        batchId = ids.pop();
+        reservations.set(batchKey, batchId);
+    }
+    if (needsRegistryId) {
+        reservations.set(registryKey, ids.pop());
+    }
+    for (const key of missingChildKeys) {
+        reservations.set(`${batchId}/${key}`, ids.pop());
+    }
+}
+
+
+// Create a file with its reserved ID, rechecking the parent unless the photo batch was already checked.
+async function createImportFile(parentPath, key, metadata, media, requestSession, { recheckParent = true } = {}) {
+    const parentId = parentPath.at(-1).id;
+    const id = requestSession.reservedImportIds.get(`${parentId}/${key}`);
     if (!id) {
-        const generated = await requestImportDrive(`${driveApi}/files/generateIds?count=1`, requestSession);
-        [id] = generated.ids;
-        requestSession.reservedImportIds.set(reservation, id);
+        throw new Error("The import file ID was not reserved. Try again with the same files.");
     }
 
     const record = { ...metadata, id, parents: [parentId] };
@@ -556,6 +621,9 @@ async function createImportFile(parentId, key, metadata, media, requestSession) 
         ]);
     }
 
+    if (recheckParent) {
+        await checkImportPath(parentPath, requestSession, "canAddChildren");
+    }
     const created = await requestImportDrive(url, requestSession, {
         method: "POST",
         headers: { "Content-Type": contentType },
@@ -625,12 +693,15 @@ async function findPreservedRegistry(requestSession) {
     const folder = await findImportFolder(requestSession, true);
     const files = await findImportFiles(
         `'${folder.id}' in parents and name = 'preserved_files.json'`,
-        "id,mimeType,isAppAuthorized,capabilities(canEdit)", requestSession
+        "id,mimeType,appProperties,isAppAuthorized,capabilities(canEdit)", requestSession
     );
-    if (files.length > 1 || (files.length && files[0].mimeType !== "application/json")) {
+    const file = files[0];
+    const role = file?.appProperties?.importRole;
+    if (files.length > 1 || (file && file.mimeType !== "application/json")
+        || (role !== undefined && role !== "preservedFiles")) {
         throw new Error("Check that SchoolSync/__imports contains at most one preserved_files.json registry.");
     }
-    return { folder, file: files[0] };
+    return { folder, file };
 }
 
 
@@ -674,8 +745,9 @@ async function recordPreservedFile(registry, hash, requestSession) {
         return;
     }
     registry.hashes.add(hash);
+    const folderPath = [{ id: registry.folder.id, name: "__imports", mimeType: folderMimeType }];
     if (!registry.file) {
-        registry.file = await createImportFile(registry.folder.id, "preserved-files", {
+        registry.file = await createImportFile(folderPath, "preserved-files", {
             name: "preserved_files.json", mimeType: "application/json", appProperties: { importRole: "preservedFiles" }
         }, new Blob([JSON.stringify({ sha256: [...registry.hashes].sort() })]), requestSession);
         if (!registry.file.recovered) {
@@ -683,7 +755,13 @@ async function recordPreservedFile(registry, hash, requestSession) {
         }
     }
 
+    const registryItem = {
+        id: registry.file.id, name: "preserved_files.json", mimeType: "application/json",
+        appProperties: { importRole: registry.file.appProperties?.importRole }
+    };
+    const { version } = await checkImportItem(registryItem, registry.folder.id, requestSession);
     await readPreservedHashes(registry, requestSession);
+    await checkImportPath([...folderPath, { ...registryItem, version }], requestSession, "canEdit");
     await requestImportDrive(
         `${driveUploadApi}/files/${encodeURIComponent(registry.file.id)}?uploadType=media`, requestSession,
         {
@@ -759,11 +837,25 @@ async function readUploadPlan(file, requestSession) {
 
 
 // Verify the saved ticket against the plan and the confirmed originals before trashing the plan.
-async function retireUploadPlan(batch, plan, ticket, originals, requestSession) {
-    const expected = new Set(await readUploadPlan(plan, requestSession));
-    const saved = await requestImportDrive(
-        `${driveApi}/files/${encodeURIComponent(ticket.id)}?alt=media`, requestSession
-    );
+async function retireUploadPlan(batchPath, plan, ticket, originals, requestSession) {
+    const batch = batchPath.at(-1);
+    const planItem = {
+        id: plan.id, name: "upload-plan.json", mimeType: "application/json",
+        appProperties: { importRole: "uploadPlan" }
+    };
+    const ticketItem = {
+        id: ticket.id, name: "metadata.json", mimeType: "application/json",
+        appProperties: { importRole: "ticket" }
+    };
+    const [checkedPlan, checkedTicket] = await Promise.all([
+        checkImportItem(planItem, batch.id, requestSession),
+        checkImportItem(ticketItem, batch.id, requestSession)
+    ]);
+    const [planKeys, saved] = await Promise.all([
+        readUploadPlan(plan, requestSession),
+        requestImportDrive(`${driveApi}/files/${encodeURIComponent(ticket.id)}?alt=media`, requestSession)
+    ]);
+    const expected = new Set(planKeys);
     if (saved?.importId !== batch.id || !Array.isArray(saved.files) || saved.files.length !== expected.size) {
         throw new Error("The saved import metadata could not be verified. The upload plan was kept.");
     }
@@ -783,6 +875,10 @@ async function retireUploadPlan(batch, plan, ticket, originals, requestSession) 
         }
     }
 
+    await Promise.all([
+        checkImportItem({ ...ticketItem, version: checkedTicket.version }, batch.id, requestSession),
+        checkImportPath([...batchPath, { ...planItem, version: checkedPlan.version }], requestSession, "canTrash")
+    ]);
     const retired = await requestImportDrive(
         `${driveApi}/files/${encodeURIComponent(plan.id)}?fields=id,trashed`, requestSession,
         { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }
@@ -794,10 +890,11 @@ async function retireUploadPlan(batch, plan, ticket, originals, requestSession) 
 
 
 // Locate an unfinished batch and inventory file hashes across the pending queue.
-async function inspectImportQueue(destination, documents, contentHash, batchFingerprint, requestSession, previousFingerprint = null) {
+async function inspectImportQueue(queuePath, documents, contentHash, batchFingerprint, requestSession, previousFingerprint = null) {
+    const destination = queuePath.at(-1).id;
     const batches = await findImportFiles(
         `'${destination}' in parents and mimeType = '${folderMimeType}'`,
-        "id,name,appProperties", requestSession
+        "id,name,mimeType,appProperties", requestSession
     );
     const regular = documents.filter(document => !document.keepOriginal);
     const regularHashes = new Set(regular.map(({ hash }) => hash));
@@ -821,7 +918,7 @@ async function inspectImportQueue(destination, documents, contentHash, batchFing
         const ticket = files.find(file => file.name === "metadata.json" && file.appProperties?.importRole === "ticket");
         const plan = files.find(file => file.name === "upload-plan.json" && file.appProperties?.importRole === "uploadPlan");
         if (eligibleForResume && ticket && plan) {
-            await retireUploadPlan(batch, plan, ticket, files, requestSession);
+            await retireUploadPlan([...queuePath, batch], plan, ticket, files, requestSession);
         }
         const matching = !ticket && eligibleForResume;
         if (matching && resume) {
@@ -859,9 +956,9 @@ async function inspectImportQueue(destination, documents, contentHash, batchFing
 
 
 // Skip queued files and publish one ticket for the files owned by this batch.
-async function uploadDocumentImport(destination, documents, selectedCount, details, contentHash, batchFingerprint, requestSession, previousFingerprint = null) {
+async function uploadDocumentImport(queuePath, documents, selectedCount, details, contentHash, batchFingerprint, requestSession, previousFingerprint = null) {
     const { batches, resume, resumeFiles, resumePlan, resumePlanFile, pendingRegular } = await inspectImportQueue(
-        destination, documents, contentHash, batchFingerprint, requestSession, previousFingerprint
+        queuePath, documents, contentHash, batchFingerprint, requestSession, previousFingerprint
     );
     const registry = documents.some(document => document.keepOriginal)
         ? await openPreservedRegistry(requestSession) : null;
@@ -883,15 +980,34 @@ async function uploadDocumentImport(destination, documents, selectedCount, detai
         return summary;
     }
 
-    const bundle = resume ?? await createImportFile(destination, batchFingerprint, {
+    const childKeys = ["ticket"];
+    if (!resumePlanFile) {
+        childKeys.push("upload-plan");
+    }
+    for (const { hash, keepOriginal } of remaining) {
+        const key = importFileKey(hash, keepOriginal);
+        if (!resumeFiles.has(key)) {
+            childKeys.push(key);
+        }
+    }
+    const registryFolderId = registry && !registry.file && remaining.some(
+        // Reserve a registry ID only if a preserved original still needs to be recorded.
+        ({ hash, keepOriginal }) => keepOriginal && !registry.hashes.has(hash)
+    ) ? registry.folder.id : null;
+    await reserveImportIds(queuePath.at(-1).id, batchFingerprint, resume?.id, childKeys, registryFolderId, requestSession);
+
+    const bundle = resume ?? await createImportFile(queuePath, batchFingerprint, {
         name: nextImportFolderName(batches, importSubjectPath(details)),
         mimeType: folderMimeType,
         appProperties: { importHash: batchFingerprint }
     }, null, requestSession);
+    const batchPath = [...queuePath, bundle];
 
     let plan = resumePlanFile;
-    if (!plan) {
-        plan = await createImportFile(bundle.id, "upload-plan", {
+    if (plan) {
+        await checkImportPath(batchPath, requestSession, "canAddChildren");
+    } else {
+        plan = await createImportFile(batchPath, "upload-plan", {
             name: "upload-plan.json", mimeType: "application/json", appProperties: { importRole: "uploadPlan" }
         }, new Blob([JSON.stringify({
             // Keep the intended set separate from the final processing ticket.
@@ -914,11 +1030,11 @@ async function uploadDocumentImport(destination, documents, selectedCount, detai
         importStatus.textContent = `Uploading files… ${originals.length} of ${remaining.length} complete.`;
         const key = importFileKey(hash, keepOriginal);
         const original = resumeFiles.get(key)
-            ?? await createImportFile(bundle.id, key, {
+            ?? await createImportFile(batchPath, key, {
                 name: file.name,
                 mimeType,
                 appProperties: keepOriginal ? { fileHash: hash, keepOriginal: "true" } : { fileHash: hash }
-            }, file, requestSession);
+            }, file, requestSession, { recheckParent: !mimeType.startsWith("image/") });
         if (!original.id || (original.sha256Checksum?.toLowerCase() ?? original.appProperties?.fileHash ?? original.appProperties?.photoHash) !== hash) {
             throw new Error("Drive did not confirm an expected file. Retry with the same files.");
         }
@@ -952,10 +1068,10 @@ async function uploadDocumentImport(destination, documents, selectedCount, detai
         ...details,
         files: originals
     };
-    const savedTicket = await createImportFile(bundle.id, "ticket", {
+    const savedTicket = await createImportFile(batchPath, "ticket", {
         name: "metadata.json", mimeType: "application/json", appProperties: { importRole: "ticket" }
     }, new Blob([JSON.stringify(ticket, null, 2)]), requestSession);
-    await retireUploadPlan(bundle, plan, savedTicket, confirmedFiles, requestSession);
+    await retireUploadPlan(batchPath, plan, savedTicket, confirmedFiles, requestSession);
     return summary;
 }
 
@@ -1064,7 +1180,7 @@ importForm.addEventListener("submit", async event => {
             throw new Error("Document imports require a current browser and a secure connection.");
         }
 
-        const destination = requestSession.importDestination.id;
+        const queuePath = getImportQueuePath(requestSession);
         const filesByHash = new Map();
         const hashesByFile = new Map();
         for (const { file, mimeType, keepOriginal } of files) {
@@ -1118,10 +1234,10 @@ importForm.addEventListener("submit", async event => {
             { signal: requestSession.controller.signal },
             // Serialize queue inventory, folder naming and uploads across tabs.
             async () => {
-                if (await findImportDestination(requestSession) !== destination) {
+                if (await findImportDestination(requestSession) !== queuePath.at(-1).id) {
                     throw new Error("The import destination changed. Try uploading again.");
                 }
-                return uploadDocumentImport(destination, [...filesByHash.values()], files.length, details, contentHash, batchFingerprint, requestSession, previousFingerprint);
+                return uploadDocumentImport(queuePath, [...filesByHash.values()], files.length, details, contentHash, batchFingerprint, requestSession, previousFingerprint);
             }
         );
         if (isSessionActive(requestSession)) {
