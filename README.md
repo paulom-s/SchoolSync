@@ -34,8 +34,8 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [x] Improved folder navigation (path, sorting, pagination)
 - [x] Handle sign-out and token expiry
 - [x] Integrated PDF viewer
-- [ ] Document import queue
-- [ ] ChatGPT-assisted course processing
+- [x] Document import queue
+- [x] ChatGPT-assisted course processing (existing workflow; new queue integration to validate)
 - [ ] Local document search and indexing
 - [ ] Responsive interface and visual improvements
 
@@ -60,11 +60,11 @@ The import page opens while SchoolSync checks Drive access in the background. Up
 
 When Drive reports that the account can write to `SchoolSync/__imports/pending` and SchoolSync needs access to it, use **Authorize import folder**. SchoolSync checks the selected folder and verifies access with Drive before uploading.
 
-Files already in the pending queue are skipped by content, even if renamed. New batches use `YYYY-MM-DD_Subject_XX` folder names and include one `metadata.json` listing the files in that batch. The form reports imported files and skipped duplicates.
+Duplicate files are skipped within their respective import category, even if renamed. New batches use `YYYY-MM-DD_Subject_XX` folder names and include one `metadata.json` listing the files in that batch. The form reports imported files and skipped duplicates.
 
 Regular uploads check SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Use **Keep original file** to check that file against `SchoolSync/__imports/preserved_files.json` instead. SchoolSync updates the registry after Drive confirms the upload and marks the ticket entry with `keepOriginal: true`. Select **Also import as regular** to submit the same file once in each category. Use **Authorize preserved files** if Google Picker is needed for registry access. Regular-only imports do not read the registry.
 
-The import limits are 200,000,000 bytes per file and 500,000,000 bytes per selection, including any duplicates. Originals are uploaded unchanged. Retry an interrupted import with the same files and form values. An upload plan records the expected files before transfer; the final ticket is written after Drive confirms every file.
+The import limits are 200,000,000 bytes per file and 500,000,000 bytes per selection, including any duplicates. Originals are uploaded unchanged. Retry an interrupted import with the same files and form values. An upload plan records the expected files before transfer; the final ticket is written after Drive confirms every file. SchoolSync trashes `upload-plan.json` only after reading back the final ticket and verifying that it covers all expected files. If cleanup fails, retrying the same import resumes cleanup without uploading the files again.
 
 
 ---
