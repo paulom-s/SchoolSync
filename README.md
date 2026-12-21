@@ -70,6 +70,8 @@ The viewer uses [Mozilla PDF.js 6.5.438 (legacy build)](https://github.com/mozil
 
 `index.html` sets the CSP through a meta element for GitHub Pages. It limits Google sources to those used by sign-in, Picker and Drive, and PDF.js uses a same-origin worker. The policy permits WebAssembly compilation for PDF decoding and pins the inline Picker dialog stylesheet by hash. If Google changes that stylesheet, verify the new stylesheet from the official Picker module before replacing the hash and retesting the dialog. A meta policy cannot set `frame-ancestors` or run in report-only mode.
 
+SchoolSync sends OAuth bearer tokens on direct API requests only to the HTTPS origin `www.googleapis.com` and the Drive v3 file and upload endpoints used by the app. It checks the destination before setting the authorization header and fails the request if Drive redirects it. The Google Picker SDK receives the token separately through its supported authorization method.
+
 ---
 
 ## Google Picker setup

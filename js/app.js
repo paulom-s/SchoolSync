@@ -125,6 +125,22 @@ signOutButton.addEventListener("click", () => {
 });
 
 
+// Attach the OAuth token only to approved Drive API URLs and reject redirects.
+function fetchAuthenticatedDrive(url, token, options) {
+    const destination = new URL(url);
+    const allowedPath = /^\/(?:upload\/)?drive\/v3\/files(?:\/[A-Za-z0-9_-]+)?$/;
+    if (destination.protocol !== "https:" || destination.origin !== "https://www.googleapis.com"
+        || destination.username || destination.password || destination.hash
+        || !allowedPath.test(destination.pathname)) {
+        throw new Error("Blocked an unexpected Google Drive request destination.");
+    }
+
+    const headers = new Headers(options.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    return fetch(destination.href, { ...options, headers, redirect: "error" });
+}
+
+
 // Read a Drive response only while its session is active.
 async function readDrive(url, requestSession, format, errorMessage, signal = requestSession?.controller.signal) {
     if (!isSessionActive(requestSession)) {
@@ -132,10 +148,7 @@ async function readDrive(url, requestSession, format, errorMessage, signal = req
     }
 
     try {
-        const response = await fetch(url, {
-            headers: { Authorization: `Bearer ${requestSession.token}` },
-            signal
-        });
+        const response = await fetchAuthenticatedDrive(url, requestSession.token, { signal });
         if (signal.aborted || !isSessionActive(requestSession)) {
             return null;
         }

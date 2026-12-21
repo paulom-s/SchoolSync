@@ -530,9 +530,8 @@ async function requestImportDrive(url, requestSession, options = {}, expectedSta
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }
-    const response = await fetch(url, {
+    const response = await fetchAuthenticatedDrive(url, requestSession.token, {
         ...options,
-        headers: { ...options.headers, Authorization: `Bearer ${requestSession.token}` },
         signal: requestSession.controller.signal
     });
     if (!isSessionActive(requestSession)) {
@@ -635,7 +634,7 @@ async function createImportFile(parentPath, key, metadata, media, requestSession
     }
 
     const existing = await requestImportDrive(
-        `${driveApi}/files/${id}?fields=${importFileFields},trashed`, requestSession
+        `${driveApi}/files/${encodeURIComponent(id)}?fields=${importFileFields},trashed`, requestSession
     );
     if (existing.trashed || !existing.parents?.includes(parentId)
         || Object.entries(metadata.appProperties).some(
