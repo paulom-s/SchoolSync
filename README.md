@@ -49,13 +49,13 @@ After sign-in with write permission, SchoolSync checks `__imports`, `__pendings`
 - [x] Unified Drive import access setup.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
-- [x] ChatGPT processing workflow established; new queue integration to validate.
+- [x] ChatGPT processing workflow and queue integration validated.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
 - [x] Explicit Google access revocation implemented.
 - [ ] Final security audit before public release.
-- [ ] Remaining authorization and import validation.
+- [x] Authorization and import validation.
 - [ ] SchoolSync structure template and library initialization.
 
 
