@@ -13,7 +13,7 @@ A public release is planned: anyone will be able to use the same website by conf
 >
 > The source code and website are public, but application access is currently restricted to authorized Google OAuth test accounts. SchoolSync is experimental and not production-ready. Bugs, data loss and security or privacy issues may occur. Any authorized testing is entirely at your own risk.
 >
-> SchoolSync can read the entire connected Google Drive. Google grants write access to explicitly authorized or app-created files and folders, subject to your Drive permissions. Folder authorization does not extend to existing contents. SchoolSync uses application-level checks to restrict import changes to the validated `SchoolSync/__imports` hierarchy. Keep backups and use a dedicated test account without sensitive data.
+> SchoolSync can read the entire connected Google Drive. Google grants write access to explicitly authorized or app-created files and folders, subject to your Drive permissions. Folder authorization does not extend to existing contents. SchoolSync uses application-level checks to restrict import changes to the validated `SchoolSync/__imports` hierarchy. SchoolSync should never permanently delete Drive files or empty the trash. When removing files, it should move them to the Drive trash, where Google normally keeps them for 30 days unless they are restored or permanently deleted earlier. Keep backups and use a dedicated test account without sensitive data.
 
 ---
 
