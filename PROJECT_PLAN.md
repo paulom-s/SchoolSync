@@ -58,7 +58,7 @@ A personal school library for browsing, importing, organizing and searching cour
 
 ### 7. Security hardening and OAuth session management
 - Keep the existing session model: OAuth access tokens in memory only, local sign-out and expiration handling (typically one hour), cancellation of pending requests and clearing the displayed library. Google sign-in sessions and previously granted consent are separate from access-token expiration.
-- The author's Google and GitHub accounts already have two-factor authentication enabled. No separate SchoolSync authentication or two-factor system is planned.
+- No separate SchoolSync authentication or two-factor system is planned.
 - Code review confirmed that current sign-out clears local state but does not revoke the Google OAuth grant. A copied access token may remain usable until expiration. No dedicated inactivity timeout was identified in the reviewed authentication code.
 - Retain the current convenient sign-in and sign-out behavior for normal personal use. Automatic inactivity logout and mandatory revocation at every sign-out are not required at this stage.
 - Consider an optional explicit “Revoke Google access” action for suspected compromise. Use Google Identity Services `google.accounts.oauth2.revoke()` while the token is available, handle the result, and clear local session state. Explain that revocation can remove the OAuth grant and require renewed consent; it does not necessarily require re-entering the Google password. Do not rely on page-close requests for guaranteed revocation.
