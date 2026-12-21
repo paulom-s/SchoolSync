@@ -4,7 +4,7 @@
 
 The source code and website are publicly accessible, but Google sign-in is restricted to explicitly authorized OAuth test accounts. Visitors who are not authorized cannot sign in or use the Google Drive features. Each authorized user accesses their own Google Drive using their own Google authorization and must have a compatible SchoolSync folder structure. Public hosting does not grant access to the author's or other users' private school documents.
 
-A future public release is possible but is not currently available or guaranteed.
+A future public release is planned around individual Google Cloud configurations: each user would bring their own project and API quotas while using the same hosted website. This feature is not available yet, and a public release is not guaranteed.
 
 > [!WARNING]
 > 🚧 **Under active development — authorized test users only**
@@ -27,7 +27,7 @@ A future public release is possible but is not currently available or guaranteed
 2. Browse subjects and chapters and open course, exercise and assessment PDFs.
 3. Upload images, PDFs, text files (TXT, MD, RTF), word-processing files (DOC, DOCX, ODT), presentations (PPT, PPTX, ODP) and spreadsheets (XLS, XLSX, ODS, CSV) together and select a subject from the predefined SchoolSync list, including `.Ressources`. For subjects with sub-subjects, select one in the second dropdown.
 4. Ask ChatGPT to process the uploaded material, organize it and update the appropriate course documents.
-5. Search across your course library directly from the website.
+5. Search across your course library directly from the website (planned).
 
 Google Drive remains the source of truth for school documents. The website is hosted on GitHub Pages, while private documents stay in Google Drive. Search is designed to run locally in the browser, without a dedicated server or paid AI API.
 
@@ -44,6 +44,10 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [x] Integrated PDF viewer
 - [x] Document import queue
 - [x] ChatGPT-assisted course processing (existing workflow; new queue integration to validate)
+- [ ] Security hardening and optional Google access revocation
+- [ ] Individual Google Cloud configuration and setup guide
+- [ ] Simplified Drive authorization
+- [ ] Automatic SchoolSync library initialization
 - [ ] Local document search and indexing
 - [ ] Responsive interface and visual improvements
 
@@ -56,11 +60,13 @@ Google Drive remains the source of truth for school documents. The website is ho
 - HTML, CSS and JavaScript
 - GitHub Pages
 - Google Identity Services and Google Drive API
-- PDF.js and IndexedDB (planned)
+- PDF.js (integrated viewer) and IndexedDB (planned for local search)
 
 ---
 
 ## Google Picker setup
+
+The following describes the current implementation. Individual Google Cloud configuration through the website is planned but not yet available.
 
 Enable the Google Picker API in the Google Cloud project that owns the existing SchoolSync OAuth client. Set the project **number** and a browser API key in `pickerConfig` in `js/photo-import.js`. Restrict the key to the Google Picker API and the website referrers that serve SchoolSync.
 
