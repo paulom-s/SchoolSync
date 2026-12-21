@@ -24,13 +24,13 @@ A personal school library for browsing, importing, organizing and searching cour
 - Require a subject selected from the predefined SchoolSync list, including `.Ressources`. Require a sub-subject when the chosen subject has one and record both separately in the import ticket. Chapter, document date, document type and comments are optional.
 - Name new batch folders `YYYY-MM-DD_Subject_XX` using the local import date and the next sequence for that date and subject. Use the full subject path for nested subjects.
 - Enforce 200,000,000 bytes per file and 500,000,000 bytes per selection before hashing or uploading. Preserve the originals.
-- Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed. Trash `upload-plan.json` only after reading back and verifying the final ticket; retry failed cleanup without reuploading.
-- Provide manual, on-demand inspection, finalization, resume and deletion of unfinished imports. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. Manual validation is pending.
+- Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed. Trash `upload-plan.json` only after reading back and verifying the final ticket; retry failed cleanup without reuploading. Automatic cleanup validates identity, location, type, role, content and permissions without requiring unchanged Drive versions; manual finalization retains version checks. Display verification progress and report success only after cleanup.
+- Provide manual, on-demand inspection, finalization, resume and deletion of unfinished imports. Filter the search by the Drive batch folder creation time using the selected range. Store original file details and settings in new plans. Keep legacy plans compatible with automatic recovery and block deletion when preserved hash ownership cannot be proven. The author confirmed that the manual check and Verify & finalize work; exhaustive recovery and deletion scenarios remain unverified.
 - Check regular files by SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Check preserved files only against `SchoolSync/__imports/preserved_files.json` and update it after each confirmed upload. Mark preserved files with `keepOriginal: true` in the ticket and omit their per-file hashes.
 - Let users select both categories for the same file. Leave the preserved registry untouched for regular-only imports.
 - Use a version 2 preserved registry with file and batch IDs, SHA-256, display name and original subject values. Accept only `version` and `files` at the registry root. Reject unsupported formats without rewriting them. Do not scan or register historical library files.
 - Offer on-demand registry maintenance with local search and filters, bounded direct file checks and a version-checked grouped update. Keep entries when Drive cannot confirm their status. When deleting unfinished batches, remove only owned registry entries with confirmed trash status. Retry incomplete registry cleanup through maintenance.
-- Store explicit null optional fields and per-file preservation booleans in new upload plans and tickets. Record the ticket creation timestamp in `createdAt`. Keep read compatibility with older plans and tickets that omit the optional fields or preservation booleans. Manual validation of registry maintenance is pending.
+- Store explicit null optional fields and per-file preservation booleans in new upload plans and tickets. Record the ticket creation timestamp in `createdAt`. Keep read compatibility with older plans and tickets that omit the optional fields or preservation booleans. The author confirmed that the manual preserved-file check works; individual rename, trash and inaccessible-file scenarios remain unverified.
 - Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
 - Serialize imports to the same queue across tabs of the same browser profile. Retain the existing OAuth scopes and folder authorization checks.
 
@@ -38,7 +38,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Trigger processing manually in a dedicated ChatGPT conversation.
 - Read queued images and metadata, transcribe and correct content, apply the relevant school instructions and format documents.
 - Identify the appropriate existing document; merge or update it without duplication and preserve the existing hierarchy.
-- Keep original imports until the output has been verified; record processing status and errors.
+- Keep original imports until the output has been verified; report processing results and errors; do not add a status field to the ticket.
 - The existing transcription and course-processing workflow has been tested by the user. Validate only the new queue integration end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
 
 ### 4. Search
@@ -48,7 +48,7 @@ A personal school library for browsing, importing, organizing and searching cour
 
 ### 5. Interface
 - Improve responsive layout, navigation, readability and mobile document import ergonomics.
-- Keep the interface simple and consistent, with clear loading, empty and error states.
+- Keep the interface simple and consistent, with clear loading, empty and error states. Manual import tools display stage-specific feedback; progress bars remain planned.
 
 ### 6. Individual Google Cloud configuration (future public distribution)
 - Keep the current personal-use model until this feature is implemented and validated. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
