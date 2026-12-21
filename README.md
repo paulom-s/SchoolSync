@@ -28,7 +28,7 @@ A public release is planned: anyone will be able to use the same website by conf
 
 Private documents remain in Google Drive. SchoolSync runs in the browser without a dedicated backend or paid AI API.
 
-Before opening Google authorization, SchoolSync explains the requested permissions, the risks and the Google verification warning you may see during closed testing. Continue only if you understand and accept the risks. With read access alone, you can browse and view PDFs in read-only mode. **Manage imports** still opens the import page, where operational controls are disabled and **Grant missing permissions** is available.
+SchoolSync explains permissions and risks before Google authorization. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
 
 ## 🚀 Current progress
 - [x] Git repository, static site skeleton and GitHub Pages setup.
@@ -36,6 +36,7 @@ Before opening Google authorization, SchoolSync explains the requested permissio
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
 - [x] Improve folder navigation (path, sorting, pagination).
 - [x] Handle sign-out and token expiry.
+- [x] Partial OAuth consent, read-only mode and authorization notices.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] ChatGPT processing workflow established; new queue integration to validate.
