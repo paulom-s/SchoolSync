@@ -2,7 +2,7 @@ const unfinishedFileFields = `${duplicateFileFields},version`;
 
 
 // Inspect one batch from fresh Drive data and match its originals by content.
-async function inspectUnfinishedBatch(batch, requestSession, status) {
+async function inspectUnfinishedBatch(batch, requestSession, status, previousScan) {
     if (!sha256Pattern.test(batch.appProperties?.importHash ?? "")) {
         throw new Error("The folder is not marked as a SchoolSync import batch.");
     }
@@ -18,7 +18,8 @@ async function inspectUnfinishedBatch(batch, requestSession, status) {
         throw new Error("The batch has missing or conflicting import metadata.");
     }
     status.textContent = "Reading upload plan…";
-    const manifest = await loadUploadPlan(plan, requestSession);
+    const manifest = plan.version && plan.id === previousScan?.plan.id && plan.version === previousScan.plan.version
+        ? previousScan.manifest : await loadUploadPlan(plan, requestSession);
     const specs = new Map();
     if (manifest.files !== undefined) {
         if (!Array.isArray(manifest.files) || manifest.files.length !== manifest.fileKeys.length
@@ -84,31 +85,19 @@ async function checkUnfinishedPlan(batchPath, plan, requestSession) {
 }
 
 
-// Match reselected originals by content, including known duplicates skipped from the plan.
+// Match only missing or invalid originals by hash and size.
 async function matchUnfinishedSelection(selection, state) {
     validateImportSizes(selection.map(
         // Reuse the normal file and selection limits before hashing.
         file => ({ file })
     ));
-    const knownHashes = new Set(state.manifest.fileKeys.map(
-        // A preserved and regular copy of the same original share the same hash.
-        key => key.replace(/^preserved:/, "")
-    ));
-    if (Array.isArray(state.manifest.selectionHashes)) {
-        for (const hash of state.manifest.selectionHashes) {
-            knownHashes.add(hash);
-        }
-    }
     const matched = new Map();
     for (const file of selection) {
         const hash = await hashImportBytes(await file.arrayBuffer());
-        if (!knownHashes.has(hash)) {
-            throw new Error("A selected file does not match the SHA-256 of any known original.");
-        }
         for (const keepOriginal of [false, true]) {
             const key = importFileKey(hash, keepOriginal);
             const spec = state.specs.get(key);
-            if (spec && spec.size === file.size && !state.valid.has(key)) {
+            if (spec && spec.size === file.size && !state.valid.has(key) && !matched.has(key)) {
                 matched.set(key, new File([file], spec.name, { type: spec.mimeType }));
             }
         }
@@ -208,7 +197,7 @@ async function deleteUnfinishedBatch(state, batchPath, requestSession) {
 }
 
 
-// Finalize a complete batch or resume it with exactly the original missing files.
+// Restore matched originals and finalize only when the full batch can be verified.
 async function finishUnfinishedBatch(state, batchPath, selection, requestSession) {
     const { batch, plan, ticket, manifest, valid, invalid } = state;
     if (state.unexpected) {
@@ -218,7 +207,6 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         importStatus.textContent = "Calculating hashes for the selected files…";
     }
     const selected = selection ? await matchUnfinishedSelection(selection, state) : new Map();
-    importStatus.textContent = "Verifying files and finalizing the import…";
     const missing = manifest.fileKeys.filter(
         // Invalid originals also require the exact original selection.
         key => !valid.has(key)
@@ -229,12 +217,24 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     )) {
         throw new Error("This older plan requests a preserved photo. Photos can only be uploaded as regular imports.");
     }
-    if (missing.some(
-        // A manual resume may only fill missing entries with matching original bytes.
-        key => !selected.has(key)
-    )) {
-        throw new Error("The batch has missing or invalid originals. Select the matching original files using Resume.");
+    const restoring = missing.filter(
+        // Only matched originals may be uploaded or replaced.
+        key => selected.has(key)
+    );
+    const partial = restoring.length < missing.length;
+    if (selection && !restoring.length) {
+        throw new Error("No required originals found in the selection.");
     }
+    if (partial && !selection) {
+        throw new Error("The batch has missing or invalid originals. Select the matching original files and choose Upload missing files.");
+    }
+    if (ticket && missing.length) {
+        throw new Error("The existing ticket has missing or invalid originals. The batch was kept for review.");
+    }
+    importStatus.textContent = selection
+        ? partial ? `Found ${restoring.length} of ${missing.length} required originals. Restoring available files…`
+            : "All required originals found. Restoring files…"
+        : "Verifying files and finalizing the import…";
     const hasPreserved = manifest.fileKeys.some(
         // Regular-only batches never access the registry.
         key => key.startsWith("preserved:")
@@ -272,8 +272,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
                         if (key.startsWith("preserved:")) {
                             const hash = key.slice("preserved:".length);
                             const entry = registry.entries?.get(hash);
-                            if (!registry.hashes.has(hash)
-                                || (entry && (entry.fileId !== valid.get(key)?.id || entry.batchId !== batch.id))) {
+                            if (entry?.fileId !== valid.get(key)?.id || entry?.batchId !== batch.id) {
                                 throw new Error("The existing ticket has an unverified preserved registry entry. The plan was kept.");
                             }
                         }
@@ -288,13 +287,15 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         throw new Error("This older plan has no saved import settings. Use the normal upload form with the original files and settings.");
     }
 
-    const registry = hasPreserved ? await openPreservedRegistry(requestSession) : null;
-    for (const key of missing) {
+    const needsRegistry = partial ? restoring.some(key => key.startsWith("preserved:")) : hasPreserved;
+    const registry = needsRegistry ? await openPreservedRegistry(requestSession) : null;
+    // Keep an existing registry entry intact if its original would need replacement.
+    for (const key of restoring) {
         if (key.startsWith("preserved:") && registry.hashes.has(key.slice("preserved:".length))) {
             throw new Error("A missing or invalid preserved file is already registered. Its ownership cannot be verified safely.");
         }
     }
-    const regular = missing.filter(
+    const regular = restoring.filter(
         // Only regular originals use queue-wide duplicate checking.
         key => !key.startsWith("preserved:")
     ).map(
@@ -310,14 +311,19 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     }
     await checkImportPath([...batchPath.slice(0, -1), batch], requestSession, "canAddChildren");
     await checkUnfinishedContents(state, requestSession);
-    for (const [key, file] of invalid) {
+    for (const key of restoring) {
+        const file = invalid.get(key);
+        if (!file) {
+            continue;
+        }
         // A changed file is replaceable only when still identified as the planned original in this batch.
         await checkImportPath([...batchPath, file], requestSession, "canTrash");
         requestSession.reservedImportIds.delete(`${batch.id}/${key}`);
         await trashUnfinishedItem(file, requestSession);
     }
 
-    const documents = manifest.fileKeys.map(key => {
+    // Include all originals for finalization, or only matched originals for partial recovery.
+    const documents = (partial ? restoring : manifest.fileKeys).map(key => {
         const keepOriginal = key.startsWith("preserved:");
         return {
             file: selected.get(key), hash: key.replace(/^preserved:/, ""), keepOriginal,
@@ -330,22 +336,58 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     });
     const registryFolderId = registry && !registry.file ? registry.folder.id : null;
     await reserveImportIds(batchPath.at(-2).id, batch.appProperties.importHash, batch.id,
-        ["ticket", ...missing], registryFolderId, requestSession);
+        partial ? restoring : ["ticket", ...restoring], registryFolderId, requestSession);
+    if (partial) {
+        await restoreImportOriginals(batchPath, documents, valid, registry, manifest.details, requestSession, true);
+        const refreshed = await inspectUnfinishedBatch(batch, requestSession, importStatus, state);
+        const restoredCount = restoring.filter(
+            // Count restored originals only after the refreshed scan verifies them.
+            key => refreshed.valid.has(key)
+        ).length;
+        return { refreshed, restoredCount };
+    }
     await completeImportBatch(batchPath, plan, documents, valid, registry, manifest.details,
         batch.appProperties.importHash, requestSession, async confirmed => {
             await checkUnfinishedPlan(batchPath, plan, requestSession);
-            const originals = new Set(confirmed.map(
-                // Identify the exact originals before creating the final ticket.
-                file => file.id
-            ));
-            const currentFiles = await findImportFiles(`'${batch.id}' in parents`, "id", requestSession);
-            if (currentFiles.length !== originals.size + 1 || currentFiles.some(
-                // Reject a concurrent ticket, extra files or changes to batch membership.
-                file => file.id !== plan.id && !originals.has(file.id)
-            )) {
+            const currentFiles = await findImportFiles(`'${batch.id}' in parents`, unfinishedFileFields, requestSession);
+            const currentOriginals = new Map(currentFiles.filter(
+                // The plan must still be present, but it does not count as an original.
+                file => file.id !== plan.id
+            ).map(file => [file.id, file]));
+            if (confirmed.length !== manifest.fileKeys.length || currentOriginals.size !== confirmed.length
+                || !currentFiles.some(file => file.id === plan.id && file.version === plan.version)) {
                 throw new Error("The batch contents changed before finalization. Check unfinished imports again.");
             }
+            // Reuse a verified snapshot only while Drive reports the same file version.
+            for (const [index, original] of confirmed.entries()) {
+                const key = manifest.fileKeys[index];
+                const { hash, keepOriginal } = documents[index];
+                const spec = state.specs.get(key);
+                const current = currentOriginals.get(original.id);
+                if (!current || Number(current.size) !== spec.size || current.name !== spec.name
+                    || current.mimeType !== spec.mimeType || current.appProperties?.importRole
+                    || (current.appProperties?.keepOriginal === "true") !== keepOriginal
+                    || (current.appProperties?.fileHash ?? current.appProperties?.photoHash) !== hash) {
+                    throw new Error("An original changed before finalization. The upload plan was kept.");
+                }
+                const verifiedVersion = valid.get(key)?.version;
+                if (verifiedVersion && current.version !== verifiedVersion) {
+                    throw new Error("A verified original changed before finalization. The upload plan was kept.");
+                }
+                if (!verifiedVersion && !await findMatchingFileHash(current, new Set([hash]), new Set([spec.size]), requestSession)) {
+                    throw new Error("Drive could not verify an original before finalization. The upload plan was kept.");
+                }
+            }
         });
+}
+
+
+// List originals that the latest scan has not verified.
+function unfinishedOriginalNames(state) {
+    return state.manifest.fileKeys.filter(key => !state.valid.has(key)).map(
+        // Prefer the filename from the saved plan.
+        key => state.specs.get(key)?.name ?? state.invalid.get(key)?.name ?? "Original filename unavailable"
+    ).join(", ");
 }
 
 
@@ -422,28 +464,37 @@ function renderUnfinishedBatch(state) {
         section.append(message);
     }
 
+    const uploadLabel = "Upload missing files";
+    const canRecover = !unexpected && !ticket && specs.size > 0
+        && manifest.fileKeys.some(key => !valid.has(key));
     const inputLabel = document.createElement("label");
-    inputLabel.textContent = "Select the original files again ";
+    inputLabel.textContent = "Select the missing original files or all the original files. Only missing or invalid files will be uploaded.";
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
     input.accept = document.getElementById("import-documents").accept;
-    input.disabled = !specs.size || Boolean(ticket);
-    inputLabel.append(input);
+    input.disabled = !canRecover;
+    inputLabel.append(document.createElement("br"), input);
     section.append(inputLabel);
 
-    for (const label of ["Verify & finalize", "Resume", "Delete import"]) {
+    for (const label of ["Verify & finalize", uploadLabel, "Delete import"]) {
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = label;
         button.disabled = unexpected || (label === "Delete import" && Boolean(ticket))
-            || (label === "Resume" && (!specs.size || Boolean(ticket)));
+            || label === uploadLabel;
+        if (label === uploadLabel) {
+            // Enable recovery only while at least one local file is selected.
+            input.addEventListener("change", () => {
+                button.disabled = !canRecover || input.files.length === 0;
+            });
+        }
         // Confirm deletion explicitly and re-read the chosen batch before any mutation.
         button.addEventListener("click", () => {
             if (label === "Delete import" && !window.confirm(`Move unfinished import "${batch.name}" and its contents to the trash?`)) {
                 return;
             }
-            const selection = label === "Resume" ? [...input.files] : null;
+            const selection = label === uploadLabel ? [...input.files] : null;
             runImportManagementAction(async requestSession => {
                 const queuePath = getImportQueuePath(requestSession);
                 const current = await checkImportPath([...queuePath, batch], requestSession);
@@ -452,12 +503,22 @@ function renderUnfinishedBatch(state) {
                     throw new Error("The upload plan changed. Check unfinished imports again.");
                 }
                 const batchPath = [...queuePath, label === "Delete import" ? current : batch];
+                let recovery;
                 if (label === "Delete import") {
                     await deleteUnfinishedBatch(fresh, batchPath, requestSession);
                 } else {
-                    await finishUnfinishedBatch(fresh, batchPath, selection, requestSession);
+                    recovery = await finishUnfinishedBatch(fresh, batchPath, selection, requestSession);
                 }
                 if (isSessionActive(requestSession)) {
+                    if (recovery) {
+                        const { refreshed, restoredCount } = recovery;
+                        section.replaceWith(renderUnfinishedBatch(refreshed));
+                        const missingCount = refreshed.manifest.fileKeys.length - refreshed.valid.size;
+                        const names = unfinishedOriginalNames(refreshed);
+                        importStatus.textContent = `${restoredCount} files restored. ${missingCount} files still missing. `
+                            + (names ? `Remaining files: ${names}` : "Choose Verify & finalize to complete the import.");
+                        return;
+                    }
                     section.remove();
                     importStatus.textContent = label === "Delete import" ? "Unfinished import moved to trash." : "Import finalized.";
                 }

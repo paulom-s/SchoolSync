@@ -1172,8 +1172,8 @@ async function uploadDocumentImport(queuePath, documents, selectedCount, details
 }
 
 
-// Upload missing originals, record preserved files and publish the verified ticket.
-async function completeImportBatch(batchPath, plan, remaining, resumeFiles, registry, details, batchFingerprint, requestSession, verifyBeforeTicket) {
+// Upload missing originals and record preserved files without publishing a ticket.
+async function restoreImportOriginals(batchPath, remaining, resumeFiles, registry, details, requestSession, showRegistryProgress) {
     const bundle = batchPath.at(-1);
     const originals = [];
     const confirmedFiles = [];
@@ -1193,7 +1193,7 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
             throw new Error("Drive did not confirm an expected file. Retry with the same files.");
         }
         if (keepOriginal) {
-            if (verifyBeforeTicket) {
+            if (showRegistryProgress) {
                 importStatus.textContent = "Updating the preserved files registry…";
             }
             await recordPreservedFile(registry, {
@@ -1209,6 +1209,16 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
         });
     }
 
+    return { originals, confirmedFiles };
+}
+
+
+// Restore the full batch and publish the verified ticket.
+async function completeImportBatch(batchPath, plan, remaining, resumeFiles, registry, details, batchFingerprint, requestSession, verifyBeforeTicket) {
+    const bundle = batchPath.at(-1);
+    const { originals, confirmedFiles } = await restoreImportOriginals(
+        batchPath, remaining, resumeFiles, registry, details, requestSession, Boolean(verifyBeforeTicket)
+    );
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }

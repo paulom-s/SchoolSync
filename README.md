@@ -23,7 +23,7 @@ A public release is planned: anyone will be able to use the same website by conf
 - Read PDFs directly in the browser.
 - Import photos, PDFs and common office documents with subject and optional document details.
 - Skip duplicate files, preserve selected originals and recover interrupted imports.
-- Check unfinished imports and manage the preserved-file registry on demand.
+- Restore unfinished imports in stages and manage the preserved-file registry on demand.
 - Ask ChatGPT or a compatible AI assistant to organize imported material, update courses and help with revision.
 
 Private documents remain in Google Drive. SchoolSync runs in the browser without a dedicated backend or paid AI API.
