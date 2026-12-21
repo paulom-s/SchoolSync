@@ -2,10 +2,16 @@
 
 SchoolSync is a personal school library for organizing courses, exercises and assessments stored in Google Drive, with ChatGPT-assisted learning and document processing.
 
+A public release is planned: anyone will be able to use the same website by configuring their own Google Cloud project, enabling the required APIs and signing in with their own Google account. Each user will use their own API quotas and private Drive library. This setup is not available yet.
+
 **[Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
 > [!WARNING]
-> SchoolSync is experimental and restricted to authorized Google OAuth test accounts. It is not a public service or production-ready. The application requests read access to the connected Google Drive and limited write access through `drive.file`; this permission is not a strict folder-level boundary. Keep backups and preferably use a dedicated account without sensitive data.
+> **Under active development — closed testing only. Do not use SchoolSync yet.**
+>
+> The source code and website are public, but application access is currently restricted to authorized Google OAuth test accounts. SchoolSync is experimental and not production-ready. Bugs, data loss and security or privacy issues may occur. Any authorized testing is entirely at your own risk.
+>
+> The application requests read access to the connected Google Drive and limited write access through `drive.file`, which is not a strict folder-level boundary. Keep backups and use a dedicated test account without sensitive data.
 
 ## Features
 
