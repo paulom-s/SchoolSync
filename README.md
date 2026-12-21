@@ -77,7 +77,7 @@ Run the following command from the repository root:
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000` in your browser. Google authentication requires an authorized account and origin.
+Open `http://localhost:8000` in your browser. Use `localhost`, not `127.0.0.1`: only the localhost development origin is authorized in the Google OAuth configuration. Google authentication also requires an authorized account.
 
 ---
 
