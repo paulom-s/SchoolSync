@@ -24,7 +24,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Require a subject selected from the predefined SchoolSync list, including `.Ressources`. Require a sub-subject when the chosen subject has one and record both separately in the import ticket. Chapter, document date, document type and comments are optional.
 - Name new batch folders `YYYY-MM-DD_Subject_XX` using the local import date and the next sequence for that date and subject. Use the full subject path for nested subjects.
 - Enforce 200,000,000 bytes per file and 500,000,000 bytes per selection before hashing or uploading. Preserve the originals.
-- Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed.
+- Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed. Trash `upload-plan.json` only after reading back and verifying the final ticket; retry failed cleanup without reuploading.
 - Check regular files by SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Check preserved files only against `SchoolSync/__imports/preserved_files.json` and update it after each confirmed upload. Mark preserved files with `keepOriginal: true` in the ticket and omit their per-file hashes.
 - Let users select both categories for the same file. Leave the preserved registry untouched for regular-only imports.
 - Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
@@ -35,7 +35,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Read queued images and metadata, transcribe and correct content, apply the relevant school instructions and format documents.
 - Identify the appropriate existing document; merge or update it without duplication and preserve the existing hierarchy.
 - Keep original imports until the output has been verified; record processing status and errors.
-- First validate that the available ChatGPT Drive tools can retrieve images and create or update PDFs reliably. Do not assume this workflow is already supported.
+- The existing transcription and course-processing workflow has been tested by the user. Validate only the new queue integration end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
 
 ### 4. Search
 - Extract PDF text using PDF.js and build an incremental local index with IndexedDB.
@@ -56,7 +56,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Improve folder navigation (path, sorting, pagination).
 - [x] Handle sign-out and token expiry.
 - [x] Integrated PDF reader.
-- [ ] Document import queue.
-- [ ] Validate and implement ChatGPT processing workflow.
+- [x] Document import queue.
+- [x] ChatGPT processing workflow established; new queue integration to validate.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
