@@ -13,7 +13,7 @@ A public release is planned: anyone will be able to use the same website by conf
 >
 > The source code and website are public, but application access is currently restricted to authorized Google OAuth test accounts. SchoolSync is experimental and not production-ready. Bugs, data loss and security or privacy issues may occur. Any authorized testing is entirely at your own risk.
 >
-> The application requests read access to the connected Google Drive and limited write access through `drive.file`, which is not a strict folder-level boundary. Keep backups and use a dedicated test account without sensitive data.
+> SchoolSync can read the entire connected Google Drive. Google grants write access to explicitly authorized or app-created files and folders, subject to your Drive permissions. Folder authorization does not extend to existing contents. SchoolSync uses application-level checks to restrict import changes to the validated `SchoolSync/__imports` hierarchy. It never permanently deletes files or empties the Drive trash. Keep backups and use a dedicated test account without sensitive data.
 
 ---
 
@@ -34,6 +34,8 @@ Avoid simultaneous imports into the same library from different devices or brows
 
 Select **Sign in with Google** to choose a Google account. SchoolSync shows its authorization notice on first use, after revocation and when you request missing permissions. It skips the notice for routine sign-in when authorization is remembered in this browser. Access tokens stay in memory. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
 
+After sign-in with write permission, SchoolSync checks `__imports`, `__pendings` and an existing `preserved_files.json`. If access is incomplete, use **Authorize import access** at the top of the page. Google Picker offers multiple selection where available. SchoolSync rechecks access when Picker closes. If some items still need authorization, use the same button again. SchoolSync creates the registry only when an import needs it.
+
 **Revoke Google access** clears the saved preference and asks Google to remove SchoolSync's permissions. After successful revocation, you must grant consent again the next time you sign in. No Drive documents are deleted. If revocation cannot be confirmed, open your Google Account's third-party connections, select SchoolSync and choose **Remove access**. [Google Account connections](https://myaccount.google.com/connections)
 
 ## 🚀 Current progress
@@ -44,6 +46,7 @@ Select **Sign in with Google** to choose a Google account. SchoolSync shows its 
 - [x] Bounded retries for temporary Google Drive rate limits.
 - [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
 - [x] Partial OAuth consent, read-only mode and authorization notices.
+- [x] Unified Drive import access setup.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] ChatGPT processing workflow established; new queue integration to validate.

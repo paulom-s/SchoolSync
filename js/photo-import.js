@@ -50,7 +50,6 @@ const importQueueFolderName = "__pendings";
 const importFileFields = "id,name,parents,mimeType,appProperties,sha256Checksum";
 const importDocuments = document.getElementById("import-documents");
 const importFileOptions = document.getElementById("import-file-options");
-const authorizePreservedButton = document.getElementById("authorize-preserved-files");
 
 
 // Allow preservation only for supported non-image files.
@@ -101,14 +100,14 @@ importDocuments.addEventListener("change", updateImportFileOptions);
 
 const maxImportFileSize = 200_000_000;
 const maxImportBatchSize = 500_000_000;
-const authorizeImportButton = document.getElementById("authorize-import-folder");
+const setupImportButton = document.getElementById("setup-import-access");
+const importAccessStatus = document.getElementById("import-access-status");
 const pickerConfig = {
     apiKey: "AIzaSyA6QDi4cy0OAqVta7VTnvBvB3DjZx9JBac",
     projectNumber: "45484178905"
 };
 let importPicker = null;
 let pickerLoader;
-const refreshImportAccessButton = document.getElementById("refresh-import-access");
 const checkUnfinishedImportsButton = document.getElementById("check-unfinished-imports");
 const unfinishedImportRange = document.getElementById("unfinished-import-range");
 const unfinishedImportSummary = document.getElementById("unfinished-import-summary");
@@ -117,9 +116,7 @@ const unfinishedImports = document.getElementById("unfinished-imports");
 
 // Keep authorization and retry controls in step with the active import operation.
 function setImportAccessControlsDisabled(disabled) {
-    authorizeImportButton.disabled = disabled;
-    authorizePreservedButton.disabled = disabled;
-    refreshImportAccessButton.disabled = disabled;
+    setupImportButton.disabled = disabled;
     checkUnfinishedImportsButton.disabled = disabled;
     unfinishedImportRange.disabled = disabled;
     document.getElementById("check-preserved-files").disabled = disabled;
@@ -131,10 +128,9 @@ function setImportAccessControlsDisabled(disabled) {
 function resetPhotoImport() {
     importPicker?.dispose();
     importPicker = null;
-    authorizeImportButton.hidden = true;
-    authorizePreservedButton.hidden = true;
+    setupImportButton.hidden = true;
+    importAccessStatus.textContent = "";
     setImportAccessControlsDisabled(false);
-    refreshImportAccessButton.hidden = true;
     importForm.reset();
     unfinishedImports.replaceChildren();
     unfinishedImportSummary.textContent = "";
@@ -155,9 +151,9 @@ function resetPhotoImport() {
 
 
 // Read all matching files or stop when Drive fails to list them.
-async function findImportFiles(query, fields, requestSession, errorMessage = "Could not check the import queue. Try again.") {
+async function findImportFiles(query, fields, requestSession, errorMessage = "Could not check the import queue. Try again.", status = importStatus) {
     const files = await listDriveFiles(`${query} and trashed = false`, fields, requestSession, undefined,
-        requestSession.importProgressStatus ?? importStatus);
+        requestSession.importProgressStatus ?? status);
     if (!files) {
         throw new Error(errorMessage);
     }
@@ -165,69 +161,64 @@ async function findImportFiles(query, fields, requestSession, errorMessage = "Co
 }
 
 
+// Resolve one uniquely named folder beneath its expected parent.
+async function findImportChildFolder(parentId, name, requestSession, status) {
+    const folders = await findImportFiles(
+        `'${parentId}' in parents and name = '${name}' and mimeType = '${folderMimeType}'`,
+        "id,parents,isAppAuthorized,capabilities(canAddChildren)", requestSession, undefined, status
+    );
+    if (folders.length !== 1 || folders[0].parents?.length !== 1 || folders[0].parents[0] !== parentId) {
+        throw new Error(`Expected one ${name} folder in the SchoolSync import hierarchy.`);
+    }
+    return { ...folders[0], parentId, name };
+}
+
+
 // Resolve the exact folder under the current account's SchoolSync root.
-async function findImportFolder(requestSession, parentOnly = false) {
+async function findImportFolder(requestSession, parentOnly = false, status) {
     if (!requestSession.canUpload) {
         throw new Error("Document upload permission was not granted. Sign in again and allow file access.");
     }
 
-    let parentId = requestSession.rootFolderId;
-    let folder;
-    const names = parentOnly ? ["__imports"] : ["__imports", importQueueFolderName];
-    for (const name of names) {
-        const folders = await findImportFiles(
-            `'${parentId}' in parents and name = '${name}' and mimeType = '${folderMimeType}'`,
-            "id,isAppAuthorized,capabilities(canAddChildren)", requestSession,
-            parentOnly ? "Could not locate the preserved files registry folder. Try again." : undefined
-        );
-        if (folders.length !== 1) {
-            throw new Error(`Expected one SchoolSync/${names.join("/")} folder in Google Drive.`);
-        }
-        folder = { ...folders[0], parentId };
-        parentId = folder.id;
-    }
-    return folder;
+    const parent = await findImportChildFolder(requestSession.rootFolderId, "__imports", requestSession, status);
+    return parentOnly ? parent : findImportChildFolder(parent.id, importQueueFolderName, requestSession, status);
 }
 
 
-// Show the action for the specific missing grant and enforce Drive write capabilities.
+// Enable regular uploads only when the pending folder has current write access.
 function updateImportAuthorization(target) {
     const canWrite = target.capabilities?.canAddChildren;
     session.importAuthorized = Boolean(canWrite && target.isAppAuthorized);
     submitImportButton.disabled = !session.importAuthorized;
-    authorizeImportButton.hidden = Boolean(target.isAppAuthorized);
     if (!target.isAppAuthorized) {
+        setupImportButton.hidden = false;
         return false;
     }
     if (!canWrite) {
-        refreshImportAccessButton.hidden = false;
-        throw new Error("Ask the Drive owner for write access to this location, then select Recheck Drive access.");
+        setupImportButton.hidden = false;
+        throw new Error("Ask the Drive owner for write access to this location, then select Authorize import access.");
     }
     return true;
 }
 
 
-// Resolve and verify the import folder in the background once per active session.
+// Check the complete setup after sign-in without opening Picker.
 async function prepareImportDestination(requestSession) {
     if (!isSessionActive(requestSession) || !requestSession.canUpload
         || requestSession.importDestinationLoading || requestSession.importDestination) {
         return;
     }
     requestSession.importDestinationLoading = true;
-    importStatus.textContent = "Checking Drive upload access…";
+    importAccessStatus.textContent = "Checking Drive import access…";
     try {
-        const folder = await findImportFolder(requestSession);
-        if (!isSessionActive(requestSession)) {
-            return;
+        const setup = await readImportSetup(requestSession);
+        if (isSessionActive(requestSession)) {
+            showImportSetup(setup, "", false);
         }
-        requestSession.importDestination = { id: folder.id, parentId: folder.parentId };
-        importStatus.textContent = updateImportAuthorization(folder)
-            ? "" : "Authorize the import folder to upload documents.";
     } catch (error) {
         if (isSessionActive(requestSession)) {
-            requestSession.importDestination = null;
-            refreshImportAccessButton.hidden = false;
-            importStatus.textContent = error.message;
+            setupImportButton.hidden = false;
+            importAccessStatus.textContent = error.message;
         }
     } finally {
         if (isSessionActive(requestSession)) {
@@ -332,8 +323,8 @@ async function findImportDestination(requestSession) {
         if (isSessionActive(requestSession)) {
             requestSession.importDestination = null;
             requestSession.importAuthorized = false;
+            setupImportButton.hidden = false;
             submitImportButton.disabled = true;
-            refreshImportAccessButton.hidden = false;
         }
         throw error;
     }
@@ -341,7 +332,7 @@ async function findImportDestination(requestSession) {
         throw new Error("Sign in again to continue the import.");
     }
     if (!updateImportAuthorization(folder)) {
-        throw new Error(`Authorize SchoolSync/__imports/${importQueueFolderName} before uploading.`);
+        throw new Error("Select Authorize import access before uploading.");
     }
     return folder.id;
 }
@@ -374,91 +365,112 @@ function loadImportPicker() {
 }
 
 
-// Resolve the exact folder or registry for the requested Picker action.
-async function findAuthorizationTarget(requestSession, preserved) {
-    if (preserved) {
-        const { folder, file } = await findPreservedRegistry(requestSession);
-        return file ?? folder;
-    }
-    return checkCachedImportFolder(requestSession);
-}
-
-
-// Check the specific grant without changing regular upload availability.
-function updateAuthorizationTarget(target, preserved) {
-    if (!preserved) {
-        return updateImportAuthorization(target);
-    }
-    authorizePreservedButton.hidden = Boolean(target.isAppAuthorized);
-    if (!target.isAppAuthorized) {
-        return false;
-    }
-    if (!(target.mimeType === "application/json" ? target.capabilities?.canEdit : target.capabilities?.canAddChildren)) {
-        throw new Error("Ask the Drive owner for write access to the preserved files registry or its folder, then retry.");
-    }
-    return true;
-}
-
-
-// Validate the selected ID and verify the grant using Drive.
-async function confirmImportFolder(requestSession, expectedId, selectedId, preserved = false) {
-    if (selectedId !== expectedId) {
-        throw new Error("Select the exact import location shown in Google Picker.");
-    }
-    const target = await findAuthorizationTarget(requestSession, preserved);
+// Read the current grant and capability of each setup item independently.
+async function readImportSetup(requestSession) {
+    const folder = await findImportFolder(requestSession, true, importAccessStatus);
+    const [queueResult, registryResult] = await Promise.allSettled([
+        findImportChildFolder(folder.id, importQueueFolderName, requestSession, importAccessStatus),
+        findPreservedRegistry(requestSession, folder, importAccessStatus)
+    ]);
     if (!isSessionActive(requestSession)) {
-        return;
+        throw new Error("Sign in again to set up Drive import access.");
     }
-    if (target.id !== expectedId) {
-        throw new Error("The import location changed. Try authorizing it again.");
+
+    if (queueResult.status === "rejected") {
+        requestSession.importDestination = null;
+        requestSession.importAuthorized = false;
+        submitImportButton.disabled = true;
+        throw queueResult.reason;
     }
-    if (!updateAuthorizationTarget(target, preserved)) {
-        throw new Error("Drive has not confirmed access yet. Try again in a moment.");
+    const queue = queueResult.value;
+    requestSession.importDestination = { id: queue.id, parentId: folder.id };
+    requestSession.importAuthorized = Boolean(queue.isAppAuthorized && queue.capabilities?.canAddChildren);
+    submitImportButton.disabled = !requestSession.importAuthorized;
+    // A registry lookup failure does not invalidate a verified regular upload destination.
+    if (registryResult.status === "rejected") {
+        throw registryResult.reason;
     }
-    await refreshImportAuthorization(requestSession, preserved);
+    const { file } = registryResult.value;
+    const items = [folder, queue];
+    if (file) {
+        items.push({ ...file, name: "preserved_files.json" });
+    }
+    // Ask Picker only for missing grants it can provide. Owner permissions require a separate change.
+    const writable = items.filter(
+        // Folders must accept children and an existing registry must be editable.
+        item => item.capabilities?.[item.mimeType === "application/json" ? "canEdit" : "canAddChildren"]
+    );
+    return {
+        items,
+        pending: writable.filter(item => !item.isAppAuthorized),
+        blocked: items.filter(item => !writable.includes(item))
+    };
 }
 
 
-// Open Picker with the existing access token and restrict the view to the resolved folder.
-async function openImportAuthorization(preserved) {
+// Explain which items still need a Picker grant or a change by their owner.
+function showImportSetup(setup, feedback = "", announceReady = true) {
+    const messages = [];
+    if (setup.pending.length) {
+        messages.push(`Still needs authorization: ${setup.pending.map(item => item.name).join(", ")}. Select Authorize import access.`);
+    }
+    if (setup.blocked.length) {
+        messages.push(`Ask the Drive owner for write access to ${setup.blocked.map(item => item.name).join(", ")}, then run setup again.`);
+    }
+    setupImportButton.hidden = !messages.length;
+    const status = messages.length ? `Import access is incomplete. ${messages.join(" ")}`
+        : !announceReady ? "" : setup.items.length === 2
+            ? "Drive import access is ready. The preserved files registry will be created when needed."
+            : "Drive import access is ready.";
+    importAccessStatus.textContent = [feedback, status].filter(Boolean).join(" ");
+}
+
+
+// Open one Picker for the missing grants and verify the result with Drive.
+async function openImportAuthorization() {
     const requestSession = session;
-    if (!isSessionActive(requestSession) || !requestSession.canUpload || authorizeImportButton.disabled) {
+    if (!isSessionActive(requestSession) || !requestSession.canUpload
+        || setupImportButton.disabled || requestSession.importDestinationLoading) {
         return;
     }
     setImportAccessControlsDisabled(true);
     importFields.disabled = true;
 
     try {
-        const folder = await findAuthorizationTarget(requestSession, preserved);
-        if (!isSessionActive(requestSession)) {
-            return;
-        }
-        if (updateAuthorizationTarget(folder, preserved)) {
-            await refreshImportAuthorization(requestSession, preserved);
+        importAccessStatus.textContent = "Checking Drive import access…";
+        const setup = await readImportSetup(requestSession);
+        if (!setup.pending.length) {
+            showImportSetup(setup);
             return;
         }
         if (!pickerConfig.apiKey || !pickerConfig.projectNumber) {
             throw new Error("Google Picker requires the browser API key and Google Cloud project number.");
         }
-        importStatus.textContent = "Opening Google Picker…";
+        importAccessStatus.textContent = "Opening Google Picker…";
         await loadImportPicker();
         if (!isSessionActive(requestSession)) {
             return;
         }
         const picker = google.picker;
-        const isFolder = folder.mimeType !== "application/json";
-        const view = new picker.DocsView(isFolder ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
-            .setIncludeFolders(isFolder)
-            .setSelectFolderEnabled(isFolder)
-            .setMimeTypes(isFolder ? folderMimeType : "application/json")
-            .setFileIds(folder.id);
-        const pickerDialog = new picker.PickerBuilder()
+        const expectedIds = new Set(setup.pending.map(item => item.id));
+        const onlyFolders = setup.pending.every(item => item.mimeType !== "application/json");
+        const onlyRegistry = setup.pending.length === 1 && !onlyFolders;
+        const view = new picker.DocsView(onlyFolders ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
+            .setIncludeFolders(!onlyRegistry)
+            .setSelectFolderEnabled(!onlyRegistry)
+            .setMimeTypes(onlyFolders ? folderMimeType : onlyRegistry ? "application/json" : `${folderMimeType},application/json`)
+            .setFileIds([...expectedIds].join(","));
+        const builder = new picker.PickerBuilder()
             .addView(view)
             .setOAuthToken(requestSession.token)
             .setDeveloperKey(pickerConfig.apiKey)
             .setAppId(pickerConfig.projectNumber)
-            .setOrigin(location.origin)
-            // Handle selection and cancellation for the session that opened Picker.
+            .setOrigin(location.origin);
+        if (expectedIds.size > 1 && picker.Feature?.MULTISELECT_ENABLED) {
+            builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+        }
+        const pickerDialog = builder
+            // Verify selected IDs and recheck all grants before reporting success.
             .setCallback(async result => {
                 if (!isSessionActive(requestSession) || importPicker !== pickerDialog) {
                     return;
@@ -467,22 +479,26 @@ async function openImportAuthorization(preserved) {
                 if (action !== picker.Action.PICKED && action !== picker.Action.CANCEL && action !== "error") {
                     return;
                 }
-                importPicker.dispose();
                 importPicker = null;
+                pickerDialog.dispose();
+                const documents = result[picker.Response.DOCUMENTS];
+                const invalidSelection = action === picker.Action.PICKED
+                    && (!documents?.length || documents.some(item => !expectedIds.has(item[picker.Document.ID])));
+                const feedback = action === picker.Action.CANCEL ? "Import authorization canceled."
+                    : action === "error" ? "Google Picker could not authorize the import items."
+                        : invalidSelection ? "Select only the listed items in Google Picker." : "";
                 try {
-                    if (action === picker.Action.PICKED) {
-                        const documents = result[picker.Response.DOCUMENTS];
-                        const id = documents?.length === 1 ? documents[0][picker.Document.ID] : null;
-                        await confirmImportFolder(requestSession, folder.id, id, preserved);
+                    importAccessStatus.textContent = "Verifying Drive import access…";
+                    const confirmed = await readImportSetup(requestSession);
+                    if (confirmed.items.length !== setup.items.length
+                        || confirmed.items.some((item, index) => item.id !== setup.items[index].id)) {
+                        showImportSetup(confirmed, "The import location or registry changed.", false);
                     } else {
-                        importStatus.textContent = action === picker.Action.CANCEL
-                            ? "Import authorization canceled."
-                            : "Google Picker could not authorize the import location. Try again.";
+                        showImportSetup(confirmed, feedback);
                     }
                 } catch (error) {
                     if (isSessionActive(requestSession)) {
-                        refreshImportAccessButton.hidden = false;
-                        importStatus.textContent = error.message;
+                        importAccessStatus.textContent = [feedback, error.message].filter(Boolean).join(" ");
                     }
                 } finally {
                     if (isSessionActive(requestSession)) {
@@ -493,14 +509,13 @@ async function openImportAuthorization(preserved) {
             })
             .build();
         importPicker = pickerDialog;
-        importStatus.textContent = "Select the import location in Google Picker.";
+        importAccessStatus.textContent = `Select the available items in Google Picker: ${setup.pending.map(item => item.name).join(", ")}.`;
         pickerDialog.setVisible(true);
     } catch (error) {
         if (isSessionActive(requestSession)) {
             importPicker?.dispose();
             importPicker = null;
-            refreshImportAccessButton.hidden = false;
-            importStatus.textContent = error.message;
+            importAccessStatus.textContent = error.message;
         }
     } finally {
         if (isSessionActive(requestSession) && !importPicker) {
@@ -510,63 +525,7 @@ async function openImportAuthorization(preserved) {
     }
 }
 
-// Open Picker for the pending folder.
-authorizeImportButton.addEventListener("click", () => openImportAuthorization(false));
-
-// Open Picker for the preserved registry or its parent before creation.
-authorizePreservedButton.addEventListener("click", () => openImportAuthorization(true));
-
-
-// Refresh upload access without submitting the user's files.
-async function refreshImportAuthorization(requestSession, preserved = false) {
-    if (preserved) {
-        await openPreservedRegistry(requestSession);
-    } else {
-        await findImportDestination(requestSession);
-    }
-    if (isSessionActive(requestSession)) {
-        refreshImportAccessButton.hidden = true;
-        importStatus.textContent = preserved
-            ? "Preserved files authorized. Retry the upload."
-            : "Import folder authorized. You can upload documents.";
-    }
-}
-
-
-// Retry Drive checks without forcing the user to close or reset the form.
-refreshImportAccessButton.addEventListener("click", async () => {
-    const requestSession = session;
-    if (!isSessionActive(requestSession) || !requestSession.canUpload || refreshImportAccessButton.disabled) {
-        return;
-    }
-    setImportAccessControlsDisabled(true);
-    importFields.disabled = true;
-    try {
-        if (!requestSession.importDestination) {
-            await prepareImportDestination(requestSession);
-        }
-        if (isSessionActive(requestSession) && requestSession.importDestination) {
-            await refreshImportAuthorization(requestSession);
-        }
-    } catch (error) {
-        if (isSessionActive(requestSession)) {
-            refreshImportAccessButton.hidden = false;
-            importStatus.textContent = error.message;
-        }
-    } finally {
-        if (isSessionActive(requestSession)) {
-            setImportAccessControlsDisabled(false);
-            importFields.disabled = false;
-        }
-    }
-});
-
-
-// Compute a stable content fingerprint without changing the original bytes.
-async function hashImportBytes(bytes) {
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-}
+setupImportButton.addEventListener("click", openImportAuthorization);
 
 
 // Send an authenticated import request and retain HTTP errors for safe retries.
@@ -733,16 +692,17 @@ async function findMatchingFileHash(file, candidates, sizes, requestSession) {
 
 
 // Locate the registry in the existing internal folder, without creating it prematurely.
-async function findPreservedRegistry(requestSession) {
-    const folder = await findImportFolder(requestSession, true);
+async function findPreservedRegistry(requestSession, folder, status) {
+    folder ??= await findImportFolder(requestSession, true);
     const files = await findImportFiles(
         `'${folder.id}' in parents and name = 'preserved_files.json'`,
-        "id,mimeType,appProperties,isAppAuthorized,capabilities(canEdit)", requestSession,
-        "Could not locate the preserved files registry. Try again."
+        "id,parents,mimeType,appProperties,isAppAuthorized,capabilities(canEdit)", requestSession,
+        "Could not locate the preserved files registry. Try again.", status
     );
     const file = files[0];
     const role = file?.appProperties?.importRole;
-    if (files.length > 1 || (file && file.mimeType !== "application/json")
+    if (files.length > 1 || (file && (file.mimeType !== "application/json"
+        || file.parents?.length !== 1 || file.parents[0] !== folder.id))
         || (role !== undefined && role !== "preservedFiles")) {
         throw new Error("Check that SchoolSync/__imports contains at most one preserved_files.json registry.");
     }
@@ -750,14 +710,16 @@ async function findPreservedRegistry(requestSession) {
 }
 
 
-// Require write access and read the registry only for preserved imports or their Picker action.
+// Require the grant and capability for the registry, or its parent before creation.
 async function openPreservedRegistry(requestSession) {
     const { folder, file } = await findPreservedRegistry(requestSession);
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }
-    if (!updateAuthorizationTarget(file ?? folder, true)) {
-        throw new Error("Select Authorize preserved files, then choose the indicated item in Google Picker.");
+    const target = file ?? folder;
+    if (!target.isAppAuthorized || !target.capabilities?.[file ? "canEdit" : "canAddChildren"]) {
+        setupImportButton.hidden = false;
+        throw new Error("Select Authorize import access to verify access to preserved files.");
     }
     const registry = { folder, file, hashes: new Set() };
     if (file) {

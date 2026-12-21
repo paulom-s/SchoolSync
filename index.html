@@ -30,10 +30,12 @@
     <button id="google-sign-in">Sign in with Google</button>
     <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
     <button id="grant-drive-permissions" type="button" hidden>Grant missing permissions</button>
+    <button id="setup-import-access" type="button" hidden>Authorize import access</button>
     <dialog id="drive-authorization-notice" aria-labelledby="drive-authorization-title">
         <h2 id="drive-authorization-title">Before connecting to Google Drive</h2>
         <h3>Permissions</h3>
-        <p>SchoolSync requests read access to your entire Google Drive to find and display documents, and limited write access to manage imports.</p>
+        <p>SchoolSync can read your entire Google Drive. Google grants write access to files and folders you explicitly authorize or SchoolSync creates, subject to your Drive permissions. Authorizing a folder does not authorize its existing contents.</p>
+        <p>SchoolSync checks that import changes stay inside the validated SchoolSync/__imports hierarchy. It can move items to the trash, but it never permanently deletes files or empties the Drive trash.</p>
         <h3>Google verification</h3>
         <p>SchoolSync is in closed testing and has not completed Google's OAuth verification. The “Google hasn't verified this app” warning is expected. Google may offer “Back to safety” and “Continue” options.</p>
         <h3>Security &amp; risks</h3>
@@ -42,6 +44,7 @@
         <button id="continue-drive-authorization" type="button">Continue</button>
     </dialog>
     <p role="status"><span id="auth-status">Not connected</span><span></span></p>
+    <p role="status"><span id="import-access-status"></span><span></span></p>
     <p id="drive-error" role="alert"></p>
     <div id="library">
         <div id="document-browser">
@@ -58,9 +61,6 @@
                 <button id="grant-import-permissions" type="button">Grant missing permissions</button>
             </div>
             <fieldset id="import-management-controls" aria-label="Import controls">
-                <button id="authorize-import-folder" type="button" hidden>Authorize import folder</button>
-                <button id="authorize-preserved-files" type="button" hidden>Authorize preserved files</button>
-                <button id="refresh-import-access" type="button" hidden>Recheck Drive access</button>
                 <label>Unfinished import time range
                     <select id="unfinished-import-range">
                         <option value="1">Last hour</option>

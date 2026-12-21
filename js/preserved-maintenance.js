@@ -151,9 +151,6 @@ document.getElementById("check-preserved-files").addEventListener("click", () =>
         if (!isSessionActive(requestSession)) {
             return;
         }
-        if (file && !file.isAppAuthorized && file.capabilities?.canEdit) {
-            authorizePreservedButton.hidden = false;
-        }
         const state = { registry, version, selected: new Set() };
         requestSession.preservedMaintenance = state;
         preservedSearch.value = "";
