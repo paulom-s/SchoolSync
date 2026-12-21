@@ -56,6 +56,14 @@ A personal school library for browsing, importing, organizing and searching cour
 - Before migration, review previously published identifiers and restrictions; replace or revoke the old Picker API key as appropriate. Removing identifiers from current files does not remove them from Git history.
 - Validate the setup, authentication and import workflow on desktop and mobile before making this distribution model available. Retain the experimental-use and privacy warnings; individual projects do not eliminate Google OAuth requirements or application security risks.
 
+### 7. Security hardening and OAuth session management
+- Keep the existing session model: OAuth access tokens in memory only, local sign-out and expiration handling (typically one hour), cancellation of pending requests and clearing the displayed library. Google sign-in sessions and previously granted consent are separate from access-token expiration.
+- The author's Google and GitHub accounts already have two-factor authentication enabled. No separate SchoolSync authentication or two-factor system is planned.
+- Code review confirmed that current sign-out clears local state but does not revoke the Google OAuth grant. A copied access token may remain usable until expiration. No dedicated inactivity timeout was identified in the reviewed authentication code.
+- Retain the current convenient sign-in and sign-out behavior for normal personal use. Automatic inactivity logout and mandatory revocation at every sign-out are not required at this stage.
+- Consider an optional explicit “Revoke Google access” action for suspected compromise. Use Google Identity Services `google.accounts.oauth2.revoke()` while the token is available, handle the result, and clear local session state. Explain that revocation can remove the OAuth grant and require renewed consent; it does not necessarily require re-entering the Google password. Do not rely on page-close requests for guaranteed revocation.
+- Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before public distribution.
+
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
 
@@ -71,3 +79,4 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
+- [ ] Security hardening review; optional explicit Google access revocation.
