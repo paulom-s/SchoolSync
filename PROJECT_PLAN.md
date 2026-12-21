@@ -1,7 +1,7 @@
 # SchoolSync — Project plan (V3.0)
 
 ## Purpose
-A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. ChatGPT assists with course processing and learning on demand. No collaborative synchronization or other users.
+A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. ChatGPT assists with course processing and learning on demand. No collaborative synchronization or shared school library. Access is intended for personal use and may be extended to explicitly authorized OAuth test users, each using their own Drive and compatible SchoolSync folder structure. Public source code and hosting do not imply public access to the application.
 
 ## Architecture
 - Public source code and static hosting on GitHub Pages.
