@@ -64,6 +64,26 @@ A personal school library for browsing, importing, organizing and searching cour
 - Consider an optional explicit “Revoke Google access” action for suspected compromise. Use Google Identity Services `google.accounts.oauth2.revoke()` while the token is available, handle the result, and clear local session state. Explain that revocation can remove the OAuth grant and require renewed consent; it does not necessarily require re-entering the Google password. Do not rely on page-close requests for guaranteed revocation.
 - Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before public distribution.
 
+### 8. Simplified Google Drive authorization
+- Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
+- Keep the existing folder authorization checks and use Google Picker when explicit access to pre-existing files or folders is required. Selecting a folder does not automatically grant write access to all existing descendants under `drive.file`.
+- Restrict application write and delete operations to the selected SchoolSync library. Verify the destination and permissions before mutations; handle missing or denied permissions without broadening scopes.
+- Preserve the existing sign-out button for local session cleanup and provide a separate optional “Revoke Google access” action as described in section 7.
+
+### 9. SchoolSync library initialization
+- Include a versioned `structure.json` template in the public repository describing the standard SchoolSync folder hierarchy, with generic instruction document templates where needed. Exclude personal documents, account information, private identifiers and user-specific content.
+- Preserve the existing SchoolSync organizational conventions; confirm the reference hierarchy and required generic documents before implementing the template.
+- Add an “Initialize SchoolSync” button for users without a library. Create the root folder and its required descendants and generic documents directly in the connected user's Drive using the existing OAuth scopes. No public Drive template or access to another user's Drive is required.
+- Detect existing libraries before creation. Do not overwrite existing files or create duplicate folders; support safe retries after interrupted initialization and verify the completed structure before opening the library.
+- Validate initialization, authorization and import behavior on desktop and mobile.
+
+### Implementation priorities
+1. Security hardening (section 7), including Git history and dependency review.
+2. Session management: retain existing sign-out and add optional explicit Google access revocation.
+3. Individual Google Cloud configuration (section 6), including replacement or revocation of the previously published Picker API key as appropriate.
+4. Simplified Drive authorization (section 8).
+5. Library initialization (section 9).
+
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
 
@@ -80,3 +100,5 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
 - [ ] Security hardening review; optional explicit Google access revocation.
+- [ ] Simplified Drive authorization and permission checks.
+- [ ] SchoolSync structure template and library initialization.
