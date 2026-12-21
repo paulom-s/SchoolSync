@@ -72,6 +72,9 @@ A personal school library for browsing, importing, organizing and searching cour
 
 ### 8. Simplified Google Drive authorization
 - Request the existing `drive.readonly` and `drive.file` scopes together during sign-in to reduce repeated OAuth consent prompts during imports and other write operations. Do not request full Drive write access.
+- Show a security and privacy notice before initial authorization and reauthorization. Explain the requested permissions, the limits of the safeguards, the recommendation to keep backups, and the unverified-app warning expected during closed testing. Open Google OAuth only after the user continues.
+- Check the granted scopes with Google Identity Services `hasGrantedAllScopes()` after each token response. Require read access for the library and both scopes for import management and Drive mutations. Offer explicit reauthorization for incomplete grants and keep the available access when a retry is declined without a new token. Clear permission state with the session.
+- In read-only mode, keep **Manage imports** available. Open the usual import page with operational controls disabled and show the write-permission warning with a reauthorization button inside the page. Offer explicit reauthorization when Google reports refused permissions and report genuine sign-in failures separately.
 - Keep the existing folder authorization checks and use Google Picker when explicit access to pre-existing files or folders is required. Selecting a folder does not automatically grant write access to all existing descendants under `drive.file`.
 - Restrict application write and delete operations to the selected SchoolSync library. Verify the destination and permissions before mutations; handle missing or denied permissions without broadening scopes.
 - Imports verify the destination path and write permissions before starting or resuming uploads. Individual files use that batch-level check, so a folder move after validation may go undetected until the next metadata operation. Other creates, registry updates and plan cleanup still revalidate their targets. Validate moved or unauthorized targets and automatic finalization. New batches reserve IDs in groups of up to 1,000 per request; plan and ticket validation reads run in parallel.
@@ -105,7 +108,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - Internal instruction and index names beginning with `__` are hidden from library navigation.
 
 ## Remaining implementation checks
-- [ ] Handle granular OAuth consent: require read access for the library and disable imports when write access is missing.
+- [ ] Validate full and partial OAuth consent, repeated refusals and permission reset on sign-out or expiration.
 - [ ] Add bounded retry/backoff for quota errors; review concurrent operations and interruption handling.
 - [ ] Review logs for private data or tokens, dependency advisories, Git history, Cloud key restrictions and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.

@@ -2,6 +2,8 @@ const driveFileScope = "https://www.googleapis.com/auth/drive.file";
 const importForm = document.getElementById("photo-import");
 const documentBrowser = document.getElementById("document-browser");
 const openDocumentImportButton = document.getElementById("open-document-import");
+const importReadOnlyMessage = document.getElementById("import-read-only");
+const importManagementControls = document.getElementById("import-management-controls");
 const closeDocumentImportButton = document.getElementById("close-document-import");
 const importFields = document.getElementById("photo-import-fields");
 const importSubject = document.getElementById("import-subject");
@@ -145,6 +147,8 @@ function resetPhotoImport() {
     importForm.hidden = true;
     documentBrowser.hidden = false;
     openDocumentImportButton.hidden = true;
+    importReadOnlyMessage.hidden = true;
+    importManagementControls.disabled = false;
     importFields.disabled = false;
     importStatus.textContent = "";
 }
@@ -204,7 +208,8 @@ function updateImportAuthorization(target) {
 
 // Resolve and verify the import folder in the background once per active session.
 async function prepareImportDestination(requestSession) {
-    if (!isSessionActive(requestSession) || requestSession.importDestinationLoading || requestSession.importDestination) {
+    if (!isSessionActive(requestSession) || !requestSession.canUpload
+        || requestSession.importDestinationLoading || requestSession.importDestination) {
         return;
     }
     requestSession.importDestinationLoading = true;
@@ -234,14 +239,23 @@ async function prepareImportDestination(requestSession) {
 // Open the configured form immediately and retry a failed background lookup if needed.
 openDocumentImportButton.addEventListener("click", () => {
     const requestSession = session;
-    if (!isSessionActive(requestSession) || !requestSession.rootFolderId) {
+    if (!isSessionActive(requestSession) || !requestSession.canRead
+        || (requestSession.canUpload && !requestSession.rootFolderId)) {
         return;
     }
+    importReadOnlyMessage.hidden = requestSession.canUpload;
+    importManagementControls.disabled = !requestSession.canUpload;
     documentBrowser.hidden = true;
     importForm.hidden = false;
     closeDocumentImportButton.focus();
-    prepareImportDestination(requestSession);
+    if (requestSession.canUpload) {
+        prepareImportDestination(requestSession);
+    }
 });
+
+
+// Reuse the main permission request from the read-only import page.
+document.getElementById("grant-import-permissions").addEventListener("click", () => grantDrivePermissionsButton.click());
 
 
 // Return to the same folder without resetting a selection or an active import.
@@ -407,7 +421,7 @@ async function confirmImportFolder(requestSession, expectedId, selectedId, prese
 // Open Picker with the existing access token and restrict the view to the resolved folder.
 async function openImportAuthorization(preserved) {
     const requestSession = session;
-    if (!isSessionActive(requestSession) || authorizeImportButton.disabled) {
+    if (!isSessionActive(requestSession) || !requestSession.canUpload || authorizeImportButton.disabled) {
         return;
     }
     setImportAccessControlsDisabled(true);
@@ -521,7 +535,7 @@ async function refreshImportAuthorization(requestSession, preserved = false) {
 // Retry Drive checks without forcing the user to close or reset the form.
 refreshImportAccessButton.addEventListener("click", async () => {
     const requestSession = session;
-    if (!isSessionActive(requestSession) || refreshImportAccessButton.disabled) {
+    if (!isSessionActive(requestSession) || !requestSession.canUpload || refreshImportAccessButton.disabled) {
         return;
     }
     setImportAccessControlsDisabled(true);
@@ -558,6 +572,9 @@ async function hashImportBytes(bytes) {
 async function requestImportDrive(url, requestSession, options = {}, expectedStatus) {
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
+    }
+    if (!requestSession.canUpload) {
+        throw new Error("SchoolSync requires both Drive permissions to manage imports.");
     }
     const response = await fetchAuthenticatedDrive(url, requestSession.token, {
         ...options,
@@ -1294,7 +1311,7 @@ function validateImportSizes(files) {
 importForm.addEventListener("submit", async event => {
     event.preventDefault();
     const requestSession = session;
-    if (importFields.disabled || !isSessionActive(requestSession) || !requestSession.importAuthorized) {
+    if (importFields.disabled || !isSessionActive(requestSession) || !requestSession.canUpload || !requestSession.importAuthorized) {
         return;
     }
     const formData = new FormData(importForm);

@@ -352,7 +352,8 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
 // Serialize manual actions with uploads and keep stale results out of a new session.
 async function runImportManagementAction(action, status = importStatus, progress) {
     const requestSession = session;
-    if (importFields.disabled || checkUnfinishedImportsButton.disabled || !isSessionActive(requestSession)) {
+    if (importFields.disabled || checkUnfinishedImportsButton.disabled || !isSessionActive(requestSession)
+        || !requestSession.canUpload) {
         return;
     }
     importFields.disabled = true;

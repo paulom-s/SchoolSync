@@ -9,6 +9,20 @@
     overflow-wrap: anywhere;
 }
 
+#import-management-controls {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+#import-management-controls:disabled {
+    opacity: 0.65;
+}
+
+#drive-authorization-notice {
+    max-width: min(32rem, 85vw);
+}
+
 #pdf-page {
     overflow: auto;
 }

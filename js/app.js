@@ -1,8 +1,12 @@
 let session = null;
 let expirationTimer;
 let signInAttempt = 0;
+let reconsiderDrivePermissions = false;
 const signInButton = document.getElementById("google-sign-in");
 const signOutButton = document.getElementById("google-sign-out");
+const grantDrivePermissionsButton = document.getElementById("grant-drive-permissions");
+const driveAuthorizationNotice = document.getElementById("drive-authorization-notice");
+const driveReadScope = "https://www.googleapis.com/auth/drive.readonly";
 const authStatus = document.getElementById("auth-status");
 const driveError = document.getElementById("drive-error");
 let currentFolderPath = [];
@@ -26,8 +30,10 @@ function disconnect(message) {
     const previousSession = session;
     session = null;
     signInAttempt++;
+    driveAuthorizationNotice.close();
     navigationRequest++;
     closePdf();
+    library.hidden = false;
     previousSession?.controller.abort();
     previousSession?.reservedImportIds.clear();
     if (previousSession) {
@@ -42,6 +48,8 @@ function disconnect(message) {
     document.getElementById("back-button").disabled = true;
     signInButton.disabled = false;
     signOutButton.disabled = true;
+    grantDrivePermissionsButton.hidden = true;
+    grantDrivePermissionsButton.disabled = false;
     authStatus.textContent = message;
     driveError.textContent = "";
 }
@@ -60,23 +68,47 @@ function isSessionActive(requestSession) {
 }
 
 
-// Authenticate the user and request Google Drive access.
-signInButton.addEventListener("click", () => {
+// Display the permissions currently available to the user.
+function showDrivePermissions() {
+    grantDrivePermissionsButton.hidden = Boolean(session?.canUpload);
+    grantDrivePermissionsButton.disabled = false;
+    authStatus.textContent = !session?.canRead
+        ? "Required Google Drive permissions were not granted. SchoolSync needs read access to open the library."
+        : session.canUpload ? "Connected to Google Drive."
+            : "Connected to Google Drive in read-only mode.";
+}
+
+
+// Request the two Drive scopes and replace session state only after a valid token response.
+function requestDriveAuthorization(reconsider) {
     const attempt = ++signInAttempt;
+    const reopenImports = reconsider && !importForm.hidden;
     signInButton.disabled = true;
-    authStatus.textContent = "Signing in…";
+    grantDrivePermissionsButton.disabled = true;
+    authStatus.textContent = reconsider ? "Requesting Google Drive permissions…" : "Signing in…";
 
     // Restore the sign-in button after an OAuth or popup error.
-    const signInFailed = () => {
+    const signInFailed = (consentDenied = false) => {
         if (attempt === signInAttempt) {
-            disconnect("Google sign-in failed. Try signing in again.");
+            signInAttempt++;
+            if (session || reconsider || consentDenied === true) {
+                signInButton.disabled = Boolean(session);
+                showDrivePermissions();
+                if (consentDenied !== true) {
+                    authStatus.textContent = "Google sign-in failed. Try signing in again.";
+                } else if (session?.canRead) {
+                    authStatus.textContent = "Permission request declined. SchoolSync remains in read-only mode.";
+                }
+            } else {
+                disconnect("Google sign-in failed. Try signing in again.");
+            }
         }
     };
 
     try {
         const tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: "45484178905-2a4sv3tj63c7n2t1j35r2o5inh9pgo73.apps.googleusercontent.com",
-            scope: `https://www.googleapis.com/auth/drive.readonly ${driveFileScope}`,
+            scope: `${driveReadScope} ${driveFileScope}`,
             include_granted_scopes: false,
             error_callback: signInFailed,
 
@@ -87,16 +119,18 @@ signInButton.addEventListener("click", () => {
                 }
                 const lifetime = Number(response.expires_in) * 1000;
                 if (response.error || !response.access_token || !Number.isFinite(lifetime) || lifetime <= 0) {
-                    signInFailed();
+                    signInFailed(response.error === "access_denied");
                     return;
                 }
 
-                signInAttempt++;
-                resetPhotoImport();
+                const canRead = Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveReadScope);
+                const canUpload = canRead && google.accounts.oauth2.hasGrantedAllScopes(response, driveFileScope);
+                disconnect("");
                 session = {
                     reservedImportIds: new Map(),
                     token: response.access_token,
-                    canUpload: response.scope?.split(/\s+/).includes(driveFileScope),
+                    canRead,
+                    canUpload,
                     expiresAt: Date.now() + lifetime,
                     controller: new AbortController()
                 };
@@ -106,16 +140,49 @@ signInButton.addEventListener("click", () => {
                     isSessionActive(authorizedSession);
                 }, lifetime);
 
+                signInButton.disabled = true;
                 signOutButton.disabled = false;
-                authStatus.textContent = "Connected to Google Drive.";
-                findSchoolSyncFolder();
+                library.hidden = !canRead;
+                showDrivePermissions();
+                if (canRead) {
+                    if (!canUpload) {
+                        openDocumentImportButton.hidden = false;
+                    }
+                    findSchoolSyncFolder(reopenImports);
+                }
             }
         });
 
-        tokenClient.requestAccessToken({ prompt: "select_account" });
+        tokenClient.requestAccessToken({ prompt: reconsider ? "consent select_account" : "select_account" });
     } catch {
         signInFailed();
     }
+}
+
+
+// Show the privacy notice before starting a Google authorization request.
+function showDriveAuthorizationNotice(reconsider) {
+    reconsiderDrivePermissions = reconsider;
+    driveAuthorizationNotice.showModal();
+}
+
+
+// Prepare initial sign-in after the user reads the notice.
+signInButton.addEventListener("click", () => showDriveAuthorizationNotice(false));
+
+
+// Offer reauthorization through the same notice.
+grantDrivePermissionsButton.addEventListener("click", () => showDriveAuthorizationNotice(true));
+
+
+// Dismiss the notice without opening Google authorization.
+document.getElementById("cancel-drive-authorization").addEventListener("click", () => driveAuthorizationNotice.close());
+
+
+// Open Google authorization directly from the user's Continue click.
+document.getElementById("continue-drive-authorization").addEventListener("click", () => {
+    driveAuthorizationNotice.close();
+    requestDriveAuthorization(reconsiderDrivePermissions);
 });
 
 
@@ -143,7 +210,7 @@ function fetchAuthenticatedDrive(url, token, options) {
 
 // Read a Drive response only while its session is active.
 async function readDrive(url, requestSession, format, errorMessage, signal = requestSession?.controller.signal) {
-    if (!isSessionActive(requestSession)) {
+    if (!isSessionActive(requestSession) || !requestSession.canRead) {
         return null;
     }
 
@@ -200,7 +267,7 @@ async function listDriveFiles(query, fileFields, requestSession = session) {
 
 
 // Find the unique SchoolSync root folder and open it.
-async function findSchoolSyncFolder() {
+async function findSchoolSyncFolder(reopenImports) {
     const requestSession = session;
     const query = `name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`;
     const folders = await listDriveFiles(query, "id,name");
@@ -217,7 +284,12 @@ async function findSchoolSyncFolder() {
 
     requestSession.rootFolderId = folders[0].id;
     openDocumentImportButton.hidden = false;
-    prepareImportDestination(requestSession);
+    if (requestSession.canUpload) {
+        prepareImportDestination(requestSession);
+    }
+    if (reopenImports) {
+        openDocumentImportButton.click();
+    }
     return listFolderContents([folders[0]]);
 }
 
@@ -396,7 +468,7 @@ for (const button of pdfControls) {
 // Download a private Drive file and open it in the embedded PDF.js viewer.
 async function openPdf(file, trigger) {
     const requestSession = session;
-    if (!isSessionActive(requestSession) || activePdf) {
+    if (!isSessionActive(requestSession) || !requestSession.canRead || activePdf) {
         return;
     }
 
