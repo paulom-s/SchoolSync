@@ -21,6 +21,8 @@
     <link rel="stylesheet" href="css/style.css">
     <script src="js/app.js" defer></script>
     <script src="js/photo-import.js" defer></script>
+    <script src="js/unfinished-imports.js" defer></script>
+    <script src="js/preserved-maintenance.js" defer></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -42,6 +44,20 @@
             <button id="authorize-import-folder" type="button" hidden>Authorize import folder</button>
             <button id="authorize-preserved-files" type="button" hidden>Authorize preserved files</button>
             <button id="refresh-import-access" type="button" hidden>Recheck Drive access</button>
+            <button id="check-unfinished-imports" type="button">Check unfinished imports</button>
+            <div id="unfinished-imports"></div>
+            <button id="check-preserved-files" type="button">Check preserved files</button>
+            <p id="preserved-summary" role="status"></p>
+            <fieldset id="preserved-maintenance" hidden>
+                <legend>Preserved files</legend>
+                <label>Filename <input id="preserved-search" type="search"></label>
+                <label>Subject <select id="preserved-subject"></select></label>
+                <label>Sub-subject <select id="preserved-subject-detail"></select></label>
+                <button id="select-visible-preserved" type="button">Select visible</button>
+                <button id="check-selected-preserved" type="button">Check selected</button>
+                <button id="check-all-preserved" type="button">Check all</button>
+                <ul id="preserved-file-list"></ul>
+            </fieldset>
             <fieldset id="photo-import-fields">
                 <p><label for="import-documents">Files</label>
                     <input id="import-documents" name="documents" type="file" aria-describedby="import-formats import-limits" multiple required></p>

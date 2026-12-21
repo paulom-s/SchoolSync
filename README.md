@@ -74,6 +74,19 @@ SchoolSync sends OAuth bearer tokens on direct API requests only to the HTTPS or
 
 ---
 
+## Internal library files
+
+The library uses UTF-8 TXT (`text/plain`) for instructions and UTF-8 JSON (`application/json`) for indexes. These internal names use the `__` prefix and are hidden from library navigation.
+
+- `__system/__global_instructions.txt`
+- `__system/__course_instructions.txt`
+- `__system/__formatting_instructions.txt`
+- `__system/__index.json`
+- `__system/__keyword_index.json`
+- `__instructions.txt` in each relevant subject folder
+
+The import queue is `SchoolSync/__imports/__pendings`. Renaming the existing folder preserves its Drive ID and queued batches.
+
 ## Google Picker setup
 
 The following describes the current implementation. Individual Google Cloud configuration through the website is planned but not yet available.
@@ -82,13 +95,25 @@ Enable the Google Picker API in the Google Cloud project that owns the existing 
 
 The import page opens while SchoolSync checks Drive access in the background. Uploads are available after Drive confirms access.
 
-When Drive reports that the account can write to `SchoolSync/__imports/pending` and SchoolSync needs access to it, use **Authorize import folder**. SchoolSync checks the selected folder and verifies access with Drive before uploading.
+When Drive reports that the account can write to `SchoolSync/__imports/__pendings` and SchoolSync needs access to it, use **Authorize import folder**. SchoolSync checks the selected folder and verifies access with Drive before uploading.
 
 Duplicate files are skipped within their respective import category, even if renamed. New batches use `YYYY-MM-DD_Subject_XX` folder names and include one `metadata.json` listing the files in that batch. The form reports imported files and skipped duplicates.
 
-Regular uploads check SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Use **Keep original file** to check that file against `SchoolSync/__imports/preserved_files.json` instead. SchoolSync updates the registry after Drive confirms the upload and marks the ticket entry with `keepOriginal: true`. Select **Also import as regular** to submit the same file once in each category. Use **Authorize preserved files** if Google Picker is needed for registry access. Regular-only imports do not read the registry.
+Import tickets record their creation timestamp in `createdAt`.
+
+Photos are always regular imports. For other supported files, preservation is optional. Regular uploads check SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Use **Keep original file** to check that file against `SchoolSync/__imports/preserved_files.json` instead. SchoolSync updates the registry after Drive confirms the upload and marks the ticket entry with `keepOriginal: true`. Select **Also import as regular** to submit the same file once in each category. Use **Authorize preserved files** if Google Picker is needed for registry access. Regular-only imports do not read the registry.
 
 The import limits are 200,000,000 bytes per file and 500,000,000 bytes per selection, including any duplicates. Originals are uploaded unchanged. Retry an interrupted import with the same files and form values. An upload plan records the expected files before transfer; the final ticket is written after Drive confirms every file. SchoolSync trashes `upload-plan.json` only after reading back the final ticket and verifying that it covers all expected files. If cleanup fails, retrying the same import resumes cleanup without uploading the files again.
+
+Select **Check unfinished imports** to find saved plans in the pending queue. New plans retain the original filenames, sizes, preservation choices and import settings. **Verify & finalize** checks the originals and ticket before cleaning up the plan. **Resume** accepts the full original selection or only the missing or invalid originals. It matches by SHA-256 even if local filenames changed, restores the saved names and settings, and skips verified uploads. Older plans may not recognize duplicates skipped from the original selection. A missing preserved photo in an older plan cannot be uploaded through Resume. Older plans without these details can still use the normal upload form with the original selection and settings. If a batch already has a ticket, manual cleanup verifies it and checks the preserved registry without rewriting the ticket.
+
+**Delete import** requires confirmation and checks that the folder is still unfinished. Registry entries are eligible for removal only when their SHA-256, file ID and batch ID match verified originals, and Drive confirms those files are in the trash. If the batch reaches the trash but registry cleanup fails, use **Check preserved files** to retry from confirmed file status. The browser serializes manual actions with uploads in the same profile. Drive version checks reject changes detected before saving, but Drive checks and writes are separate requests across devices.
+
+**Check preserved files** opens the registry on demand. Search by filename and filter by subject or sub-subject locally. Select individual rows or all visible rows, then use **Check selected** or **Check all**. SchoolSync checks each requested file ID directly, updates names, and removes entries only when Drive explicitly confirms trash status. Moves preserve the original subject and sub-subject. Inaccessible files, ambiguous 404s and other failed checks keep their entries. The check does not delete Drive files.
+
+The preserved registry accepts only `version: 2` and a `files` array at the root. Entries contain `sha256`, `fileId`, `batchId`, `name`, `subject` and `subSubject`. Unsupported formats, including old hash-only registries and version 2 registries with extra root fields, are rejected without rewriting the file. The app does not migrate registries or scan existing library documents.
+
+New upload plans and tickets store `subSubject` and absent optional text as `null`, and include per-file boolean `keepOriginal` and `alsoImportAsRegular` fields. Existing plans and tickets can omit these fields.
 
 SchoolSync checks the destination path back to the active library and verifies write access before starting or resuming uploads. Individual file uploads reuse that batch-level check. New batches reserve file IDs in groups (up to 1,000 per request), and plan and ticket validation reads run in parallel. If a folder moves after validation and Drive still permits writes, files can be uploaded to the moved folder before the next metadata check detects the change. Other creates still recheck the destination. Before updating the registry or trashing the plan, SchoolSync also checks the relevant metadata names, roles and permissions, and confirms that their Drive versions stayed the same while it validated their contents. Existing registries without a role marker can still be updated if the expected identity and valid contents are confirmed. If a check fails, SchoolSync stops the import and keeps the existing retry workflow.
 
