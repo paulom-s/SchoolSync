@@ -6,6 +6,7 @@
     <title>SchoolSync</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="js/app.js" defer></script>
+    <script src="js/photo-import.js" defer></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -15,9 +16,46 @@
     <p id="auth-status" role="status">Not connected</p>
     <p id="drive-error" role="alert"></p>
     <div id="library">
-        <button id="back-button" disabled>Back</button>
-        <p id="folder-path" aria-live="polite"></p>
-        <ul id="file-list"></ul>
+        <div id="document-browser">
+            <button id="open-document-import" type="button" hidden>Import documents</button>
+            <button id="back-button" disabled>Back</button>
+            <p id="folder-path" aria-live="polite"></p>
+            <ul id="file-list"></ul>
+        </div>
+        <form id="photo-import" hidden>
+            <h2>Import documents</h2>
+            <button id="close-document-import" type="button">Back to documents</button>
+            <button id="authorize-import-folder" type="button" hidden>Authorize import folder</button>
+            <button id="authorize-preserved-files" type="button" hidden>Authorize preserved files</button>
+            <button id="refresh-import-access" type="button" hidden>Recheck Drive access</button>
+            <fieldset id="photo-import-fields">
+                <p><label for="import-documents">Files</label>
+                    <input id="import-documents" name="documents" type="file" aria-describedby="import-formats import-limits" multiple required></p>
+                <ul id="import-file-options" hidden></ul>
+                <p id="import-formats">Images, PDF, TXT, MD, RTF, DOC, DOCX, ODT, PPT, PPTX, ODP, XLS, XLSX, ODS and CSV.</p>
+                <p id="import-limits">Maximum 200 MB per file and 500 MB per batch. Files are uploaded unchanged.</p>
+                <p><label for="import-subject">Subject</label>
+                    <select id="import-subject" name="subject" required>
+                        <option value="">Select a subject</option>
+                    </select></p>
+                <p id="import-subject-detail" hidden>
+                    <label for="import-sub-subject">Sub-subject</label>
+                    <select id="import-sub-subject" name="subSubject" disabled>
+                        <option value="">Select a sub-subject</option>
+                    </select>
+                </p>
+                <p><label for="import-chapter">Chapter (optional)</label>
+                    <input id="import-chapter" name="chapter"></p>
+                <p><label for="import-document-type">Document type (optional)</label>
+                    <input id="import-document-type" name="documentType"></p>
+                <p><label for="import-date">Document date (optional)</label>
+                    <input id="import-date" name="documentDate" type="date"></p>
+                <p><label for="import-comments">Comments (optional)</label>
+                    <textarea id="import-comments" name="comments"></textarea></p>
+                <button id="submit-document-import" type="submit" disabled>Upload documents</button>
+            </fieldset>
+            <p id="photo-import-status" role="status"></p>
+        </form>
     </div>
     <section id="pdf-viewer" aria-labelledby="pdf-title" hidden>
         <button id="pdf-close" type="button">Close PDF</button>

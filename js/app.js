@@ -1,5 +1,6 @@
 let session = null;
 let expirationTimer;
+let signInAttempt = 0;
 const signInButton = document.getElementById("google-sign-in");
 const signOutButton = document.getElementById("google-sign-out");
 const authStatus = document.getElementById("auth-status");
@@ -24,9 +25,17 @@ let activePdf = null;
 function disconnect(message) {
     const previousSession = session;
     session = null;
+    signInAttempt++;
+    navigationRequest++;
     closePdf();
     previousSession?.controller.abort();
+    previousSession?.reservedImportIds.clear();
+    if (previousSession) {
+        previousSession.importDestination = null;
+        previousSession.importAuthorized = false;
+    }
     clearTimeout(expirationTimer);
+    resetPhotoImport();
     currentFolderPath = [];
     document.getElementById("folder-path").textContent = "";
     document.getElementById("file-list").replaceChildren();
@@ -53,30 +62,41 @@ function isSessionActive(requestSession) {
 
 // Authenticate the user and request Google Drive access.
 signInButton.addEventListener("click", () => {
+    const attempt = ++signInAttempt;
     signInButton.disabled = true;
     authStatus.textContent = "Signing in…";
 
     // Restore the sign-in button after an OAuth or popup error.
     const signInFailed = () => {
-        disconnect("Google sign-in failed. Try signing in again.");
+        if (attempt === signInAttempt) {
+            disconnect("Google sign-in failed. Try signing in again.");
+        }
     };
 
     try {
         const tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: "45484178905-2a4sv3tj63c7n2t1j35r2o5inh9pgo73.apps.googleusercontent.com",
-            scope: "https://www.googleapis.com/auth/drive.readonly",
+            scope: `https://www.googleapis.com/auth/drive.readonly ${driveFileScope}`,
+            include_granted_scopes: false,
             error_callback: signInFailed,
 
             // Store the token and its deadline in memory, then load the library.
             callback: (response) => {
+                if (attempt !== signInAttempt) {
+                    return;
+                }
                 const lifetime = Number(response.expires_in) * 1000;
                 if (response.error || !response.access_token || !Number.isFinite(lifetime) || lifetime <= 0) {
                     signInFailed();
                     return;
                 }
 
+                signInAttempt++;
+                resetPhotoImport();
                 session = {
+                    reservedImportIds: new Map(),
                     token: response.access_token,
+                    canUpload: response.scope?.split(/\s+/).includes(driveFileScope),
                     expiresAt: Date.now() + lifetime,
                     controller: new AbortController()
                 };
@@ -92,7 +112,7 @@ signInButton.addEventListener("click", () => {
             }
         });
 
-        tokenClient.requestAccessToken();
+        tokenClient.requestAccessToken({ prompt: "select_account" });
     } catch {
         signInFailed();
     }
@@ -140,10 +160,9 @@ async function readDrive(url, requestSession, format, errorMessage, signal = req
 
 
 // Collect all Drive results, following a continuation token only when present.
-async function listDriveFiles(query, fileFields) {
+async function listDriveFiles(query, fileFields, requestSession = session) {
     const params = new URLSearchParams({ q: query, fields: `nextPageToken,files(${fileFields})` });
     const files = [];
-    const requestSession = session;
     let pageToken;
 
     do {
@@ -183,6 +202,9 @@ async function findSchoolSyncFolder() {
         return;
     }
 
+    requestSession.rootFolderId = folders[0].id;
+    openDocumentImportButton.hidden = false;
+    prepareImportDestination(requestSession);
     return listFolderContents([folders[0]]);
 }
 

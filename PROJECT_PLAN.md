@@ -19,11 +19,16 @@ A personal school library for browsing, importing, organizing and searching cour
 - Add sign-out, token expiration handling and clear error states.
 - Integrate a PDF reader into the website.
 
-### 2. Photo imports
-- Upload course photos from the browser to the temporary Drive import queue (Importations/En attente).
-- Allow optional subject, chapter, document type, comment and date metadata.
-- Associate each import with a JSON ticket, unique identifier, content hash and processing status.
-- Validate uploads and avoid duplicates. Confirm the necessary OAuth write permissions before implementing uploads; retain least privilege.
+### 2. Document imports
+- Upload images, PDFs, text files (TXT, MD, RTF), word-processing files (DOC, DOCX, ODT), presentations (PPT, PPTX, ODP) and spreadsheets (XLS, XLSX, ODS, CSV) together in a single import from the browser to the temporary Drive import queue (`SchoolSync/__imports/pending`).
+- Require a subject selected from the predefined SchoolSync list, including `.Ressources`. Require a sub-subject when the chosen subject has one and record both separately in the import ticket. Chapter, document date, document type and comments are optional.
+- Name new batch folders `YYYY-MM-DD_Subject_XX` using the local import date and the next sequence for that date and subject. Use the full subject path for nested subjects.
+- Enforce 200,000,000 bytes per file and 500,000,000 bytes per selection before hashing or uploading. Preserve the originals.
+- Store an upload plan for interrupted transfers and publish the final JSON ticket after all expected originals are confirmed.
+- Check regular files by SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Check preserved files only against `SchoolSync/__imports/preserved_files.json` and update it after each confirmed upload. Mark preserved files with `keepOriginal: true` in the ticket and omit their per-file hashes.
+- Let users select both categories for the same file. Leave the preserved registry untouched for regular-only imports.
+- Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
+- Serialize imports to the same queue across tabs of the same browser profile. Retain the existing OAuth scopes and folder authorization checks.
 
 ### 3. ChatGPT processing
 - Trigger processing manually in a dedicated ChatGPT conversation.
@@ -38,7 +43,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Search course content without AI requests or a server. Keep the index private to the browser and account; address cache clearing and account changes.
 
 ### 5. Interface
-- Improve responsive layout, navigation, readability and mobile photo import ergonomics.
+- Improve responsive layout, navigation, readability and mobile document import ergonomics.
 - Keep the interface simple and consistent, with clear loading, empty and error states.
 
 ## Learning workflow
@@ -51,7 +56,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Improve folder navigation (path, sorting, pagination).
 - [x] Handle sign-out and token expiry.
 - [x] Integrated PDF reader.
-- [ ] Photo import queue.
+- [ ] Document import queue.
 - [ ] Validate and implement ChatGPT processing workflow.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.

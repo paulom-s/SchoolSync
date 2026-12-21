@@ -5,7 +5,7 @@
 >
 > ⚠️ SchoolSync is not production-ready. Bugs, incomplete features, and potential security or privacy issues may occur. Use with caution, keep backups of important documents, and avoid using sensitive data until the project has been properly tested.
 
-SchoolSync is a personal course management and learning platform powered by Google Drive. It brings school documents, course photos and search tools together in a simple web interface.
+SchoolSync is a personal course management and learning platform powered by Google Drive. It brings school documents and search tools together in a simple web interface.
 
 <p align="center">
   <a href="https://paulom-s.github.io/SchoolSync/"><strong>🌐 Open SchoolSync →</strong></a>
@@ -17,7 +17,7 @@ SchoolSync is a personal course management and learning platform powered by Goog
 
 1. Sign in with Google to access your private course library.
 2. Browse subjects and chapters and open course, exercise and assessment PDFs.
-3. Upload photos of new course material, optionally adding information about the subject or chapter.
+3. Upload images, PDFs, text files (TXT, MD, RTF), word-processing files (DOC, DOCX, ODT), presentations (PPT, PPTX, ODP) and spreadsheets (XLS, XLSX, ODS, CSV) together and select a subject from the predefined SchoolSync list, including `.Ressources`. For subjects with sub-subjects, select one in the second dropdown.
 4. Ask ChatGPT to process the uploaded material, organize it and update the appropriate course documents.
 5. Search across your course library directly from the website.
 
@@ -34,7 +34,7 @@ Google Drive remains the source of truth for school documents. The website is ho
 - [x] Improved folder navigation (path, sorting, pagination)
 - [x] Handle sign-out and token expiry
 - [x] Integrated PDF viewer
-- [ ] Course photo uploads
+- [ ] Document import queue
 - [ ] ChatGPT-assisted course processing
 - [ ] Local document search and indexing
 - [ ] Responsive interface and visual improvements
@@ -49,6 +49,23 @@ Google Drive remains the source of truth for school documents. The website is ho
 - GitHub Pages
 - Google Identity Services and Google Drive API
 - PDF.js and IndexedDB (planned)
+
+---
+
+## Google Picker setup
+
+Enable the Google Picker API in the Google Cloud project that owns the existing SchoolSync OAuth client. Set the project **number** and a browser API key in `pickerConfig` in `js/photo-import.js`. Restrict the key to the Google Picker API and the website referrers that serve SchoolSync.
+
+The import page opens while SchoolSync checks Drive access in the background. Uploads are available after Drive confirms access.
+
+When Drive reports that the account can write to `SchoolSync/__imports/pending` and SchoolSync needs access to it, use **Authorize import folder**. SchoolSync checks the selected folder and verifies access with Drive before uploading.
+
+Files already in the pending queue are skipped by content, even if renamed. New batches use `YYYY-MM-DD_Subject_XX` folder names and include one `metadata.json` listing the files in that batch. The form reports imported files and skipped duplicates.
+
+Regular uploads check SHA-256 against regular files in the pending queue and record their hashes in `metadata.json`. Use **Keep original file** to check that file against `SchoolSync/__imports/preserved_files.json` instead. SchoolSync updates the registry after Drive confirms the upload and marks the ticket entry with `keepOriginal: true`. Select **Also import as regular** to submit the same file once in each category. Use **Authorize preserved files** if Google Picker is needed for registry access. Regular-only imports do not read the registry.
+
+The import limits are 200,000,000 bytes per file and 500,000,000 bytes per selection, including any duplicates. Originals are uploaded unchanged. Retry an interrupted import with the same files and form values. An upload plan records the expected files before transfer; the final ticket is written after Drive confirms every file.
+
 
 ---
 
