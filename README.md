@@ -88,8 +88,12 @@ Regular uploads check SHA-256 against regular files in the pending queue and rec
 
 The import limits are 200,000,000 bytes per file and 500,000,000 bytes per selection, including any duplicates. Originals are uploaded unchanged. Retry an interrupted import with the same files and form values. An upload plan records the expected files before transfer; the final ticket is written after Drive confirms every file. SchoolSync trashes `upload-plan.json` only after reading back the final ticket and verifying that it covers all expected files. If cleanup fails, retrying the same import resumes cleanup without uploading the files again.
 
-SchoolSync checks the destination path back to the active library and verifies write access before starting or resuming uploads. Individual photo uploads reuse that batch-level check. If a folder moves after validation and Drive still permits writes, photos can be uploaded to the moved folder before the next metadata check detects the change. Other creates still recheck the destination. Before updating the registry or trashing the plan, SchoolSync also checks the relevant metadata names, roles and permissions, and confirms that their Drive versions stayed the same while it validated their contents. Existing registries without a role marker can still be updated if the expected identity and valid contents are confirmed. If a check fails, SchoolSync stops the import and keeps the existing retry workflow.
+SchoolSync checks the destination path back to the active library and verifies write access before starting or resuming uploads. Individual file uploads reuse that batch-level check. New batches reserve file IDs in groups (up to 1,000 per request), and plan and ticket validation reads run in parallel. If a folder moves after validation and Drive still permits writes, files can be uploaded to the moved folder before the next metadata check detects the change. Other creates still recheck the destination. Before updating the registry or trashing the plan, SchoolSync also checks the relevant metadata names, roles and permissions, and confirms that their Drive versions stayed the same while it validated their contents. Existing registries without a role marker can still be updated if the expected identity and valid contents are confirmed. If a check fails, SchoolSync stops the import and keeps the existing retry workflow.
 
+
+The author manually validated normal imports, duplicate prevention, interrupted-import recovery and preserved-file imports. Concurrent folder moves and denied targets have not been independently tested.
+
+The planned individual configuration will include an in-site Google Cloud setup help button and an automatic library initialization button.
 
 ---
 
