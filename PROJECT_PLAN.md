@@ -46,6 +46,16 @@ A personal school library for browsing, importing, organizing and searching cour
 - Improve responsive layout, navigation, readability and mobile document import ergonomics.
 - Keep the interface simple and consistent, with clear loading, empty and error states.
 
+### 6. Individual Google Cloud configuration (future public distribution)
+- Keep the current personal-use model until this feature is implemented and validated. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
+- Replace hardcoded Google Cloud identifiers with runtime configuration: OAuth client ID, Google Picker API key and Google Cloud project number. Publish an empty configuration by default, without the author's identifiers.
+- Provide a first-run setup and settings interface where each user enters their own configuration. Store only these configuration values as JSON in the browser's localStorage and load them automatically on subsequent visits. Configuration is specific to each browser/device and must be re-entered if site data is cleared.
+- Optionally provide JSON import/export to transfer configuration between devices. Never persist OAuth access tokens, client secrets or account credentials in the configuration.
+- Document how to create a personal Google Cloud project, enable Drive and Picker APIs, configure OAuth and test users, restrict the Picker API key, and authorize the exact JavaScript origin `https://paulom-s.github.io` (plus localhost if needed for development).
+- Each user authenticates with their own Google account and uses their own Cloud project and associated API quotas. No shared default project, additional hosting or SchoolSync backend is required.
+- Before migration, review previously published identifiers and restrictions; replace or revoke the old Picker API key as appropriate. Removing identifiers from current files does not remove them from Git history.
+- Validate the setup, authentication and import workflow on desktop and mobile before making this distribution model available. Retain the experimental-use and privacy warnings; individual projects do not eliminate Google OAuth requirements or application security risks.
+
 ## Learning workflow
 Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
 
@@ -60,3 +70,4 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] ChatGPT processing workflow established; new queue integration to validate.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
+- [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
