@@ -64,6 +64,14 @@ Google Drive remains the source of truth for school documents. The website is ho
 
 ---
 
+## PDF viewer and Content Security Policy
+
+The viewer uses [Mozilla PDF.js 6.5.438 (legacy build)](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) from `vendor/pdfjs/6.5.438/`. The directory contains the viewer's runtime files and their upstream licenses. The SHA-256 digest of the official legacy ZIP is `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`, verified against the GitHub release asset metadata. For upgrades, check [upstream security advisories](https://github.com/mozilla/pdf.js/security/advisories), verify the new archive, and update the browser module, worker, resources and licenses together.
+
+`index.html` sets the CSP through a meta element for GitHub Pages. It limits Google sources to those used by sign-in, Picker and Drive, and PDF.js uses a same-origin worker. The policy permits WebAssembly compilation for PDF decoding and pins the inline Picker dialog stylesheet by hash. If Google changes that stylesheet, verify the new stylesheet from the official Picker module before replacing the hash and retesting the dialog. A meta policy cannot set `frame-ancestors` or run in report-only mode.
+
+---
+
 ## Google Picker setup
 
 The following describes the current implementation. Individual Google Cloud configuration through the website is planned but not yet available.

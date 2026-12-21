@@ -15,3 +15,8 @@ node_modules/
 # Local temporary files
 *.log
 *.tmp
+
+# Local AI tools and cloud configuration
+.codex/
+.agents/
+.aws/

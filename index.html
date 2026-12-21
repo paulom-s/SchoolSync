@@ -2,6 +2,20 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- The style hash allows the Google Picker dialog stylesheet. -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'none';
+        base-uri 'none';
+        form-action 'none';
+        object-src 'none';
+        script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://apis.google.com/js/api.js https://apis.google.com/js/rpc.js https://apis.google.com/_/scs/abc-static/_/js/;
+        style-src 'self' https://accounts.google.com/gsi/style 'sha256-O5RJqRuy+/mksltO9mWs9LuNKQs/41ZS8QoMC9SP/Fg=';
+        connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/;
+        frame-src https://accounts.google.com/gsi/ https://docs.google.com/picker https://docs.google.com/picker/;
+        worker-src 'self';
+        img-src 'self';
+        font-src 'self' data:;
+    ">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SchoolSync</title>
     <link rel="stylesheet" href="css/style.css">

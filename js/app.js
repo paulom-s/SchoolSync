@@ -11,7 +11,7 @@ const folderMimeType = "application/vnd.google-apps.folder";
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 
-const pdfDistribution = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
+const pdfDistribution = new URL("vendor/pdfjs/6.5.438/", window.location.href);
 const pdfViewer = document.getElementById("pdf-viewer");
 const pdfClose = document.getElementById("pdf-close");
 const pdfStatus = document.getElementById("pdf-status");
@@ -399,11 +399,11 @@ async function openPdf(file, trigger) {
     pdfClose.focus();
 
     try {
-        const pdfjs = await import(`${pdfDistribution}legacy/build/pdf.mjs`);
+        const pdfjs = await import(`${pdfDistribution}build/pdf.mjs`);
         if (activePdf !== pdf) {
             return;
         }
-        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfDistribution}legacy/build/pdf.worker.mjs`;
+        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfDistribution}build/pdf.worker.mjs`;
 
         const data = await readDrive(
             `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
@@ -419,10 +419,11 @@ async function openPdf(file, trigger) {
 
         pdf.loadingTask = pdfjs.getDocument({
             data,
-            cMapUrl: `${pdfDistribution}cmaps/`,
+            cMapUrl: `${pdfDistribution}web/cmaps/`,
             cMapPacked: true,
-            standardFontDataUrl: `${pdfDistribution}standard_fonts/`,
-            wasmUrl: `${pdfDistribution}wasm/`
+            iccUrl: `${pdfDistribution}web/iccs/`,
+            standardFontDataUrl: `${pdfDistribution}web/standard_fonts/`,
+            wasmUrl: `${pdfDistribution}web/wasm/`
         });
         pdf.document = await pdf.loadingTask.promise;
         if (activePdf === pdf && isSessionActive(requestSession)) {
