@@ -2,7 +2,7 @@
 
 SchoolSync is a personal school library for organizing courses, exercises and assessments stored in Google Drive, with AI-assisted learning and document processing.
 
-Designed primarily for ChatGPT Plus, SchoolSync should also work with other AI plans or assistants that provide suitable Google Drive access or task automation. To process imports, the assistant must be able to read and update the relevant Drive files. Compatibility with other services has not been tested.
+Developed with and primarily designed for a ChatGPT Plus subscription, SchoolSync aims to turn any large language model (LLM) with suitable Google Drive access into a personal educational assistant. Its library structure, instructions and import protocol are provider-independent. To process imports, the assistant must be able to read and update the relevant Drive files. Compatibility with other services has not been tested.
 
 A public release is planned around a shared website where each user connects their own Google Cloud project and private Drive library. The individual setup is available in this codebase for closed testing.
 
@@ -24,7 +24,7 @@ A public release is planned around a shared website where each user connects the
 - Import photos, PDFs and common office documents with subject and optional document details.
 - Skip duplicate files, preserve selected originals and recover interrupted imports.
 - Restore unfinished imports in stages and manage the preserved-file registry on demand.
-- Ask ChatGPT or a compatible AI assistant to organize imported material, update courses and help with revision.
+- Ask a compatible AI assistant to organize imported material, update courses and help with revision.
 
 Private documents remain in Google Drive. SchoolSync runs in the browser without a dedicated backend or paid AI API.
 
@@ -53,7 +53,7 @@ After sign-in with write permission, SchoolSync checks `__imports`, `__pendings`
 - [x] Unified Drive import access setup.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
-- [x] ChatGPT processing workflow and queue integration validated.
+- [x] AI-assisted processing workflow and queue integration validated.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
