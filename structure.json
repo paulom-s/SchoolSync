@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "root": "SchoolSync",
+  "folders": [
+    "__system",
+    "__imports",
+    "__imports/__pendings"
+  ],
+  "files": [
+    {
+      "path": "__system/__global_instructions.txt",
+      "template": "templates/__global_instructions.txt",
+      "mimeType": "text/plain"
+    },
+    {
+      "path": "__system/__course_instructions.txt",
+      "template": "templates/__course_instructions.txt",
+      "mimeType": "text/plain"
+    },
+    {
+      "path": "__system/__formatting_instructions.txt",
+      "template": "templates/__formatting_instructions.txt",
+      "mimeType": "text/plain"
+    },
+    {
+      "path": "__system/__index.json",
+      "generator": "structuralIndex",
+      "mimeType": "application/json",
+      "template": "templates/__index.json"
+    },
+    {
+      "path": "__system/__keyword_index.json",
+      "generator": "keywordIndex",
+      "mimeType": "application/json",
+      "template": "templates/__keyword_index.json"
+    },
+    {
+      "path": "__imports/preserved_files.json",
+      "template": "templates/preserved_files.json",
+      "mimeType": "application/json"
+    }
+  ],
+  "dynamic": {
+    "level": {
+      "nameSource": "user"
+    },
+    "subject": {
+      "nameSource": "user",
+      "files": [
+        {
+          "name": "__instructions.txt",
+          "template": "templates/__instructions.txt",
+          "mimeType": "text/plain"
+        }
+      ]
+    },
+    "subSubject": {
+      "nameSource": "user"
+    }
+  },
+  "naming": {
+    "chapterPrefixes": [
+      "Chap. "
+    ],
+    "reservedPrefix": "__",
+    "hiddenPrefix": ".",
+    "hiddenExceptions": [
+      ".Ressources"
+    ]
+  }
+}
