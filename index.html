@@ -27,14 +27,51 @@
 </head>
 <body>
 <h1>SchoolSync</h1>
-    <button id="google-sign-in">Sign in with Google</button>
+    <button id="google-sign-in" type="button" disabled>Sign in with Google</button>
+    <button id="google-cloud-settings" type="button" disabled>Google Cloud settings</button>
     <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
     <button id="grant-drive-permissions" type="button" hidden>Grant missing permissions</button>
     <button id="setup-import-access" type="button" hidden>Authorize import access</button>
+    <dialog id="google-cloud-dialog" aria-labelledby="google-cloud-title">
+        <h2 id="google-cloud-title">Google Cloud settings</h2>
+        <p>Changing or resetting settings ends the current SchoolSync session. SchoolSync checks the field formats. Google verifies the credentials during sign-in and Picker authorization.</p>
+        <details>
+            <summary>Setup help</summary>
+            <ol>
+                <li>Enable Google Drive API. Enable Google Picker API for full access.</li>
+                <li>Configure the OAuth consent screen. For an external app in testing, add your Google account as a test user. Add <code>drive.readonly</code> and, for full access, <code>drive.file</code>.</li>
+                <li>Create a Web application OAuth client. Add <code>https://paulom-s.github.io</code> under Authorized JavaScript origins. For local development, also add <code>http://localhost:8000</code>.</li>
+                <li>For full access, create a browser API key restricted to Google Picker API. Under Website restrictions, allow <code>https://paulom-s.github.io/*</code> and <code>https://docs.google.com/*</code>. Add <code>http://localhost:8000/*</code> if needed.</li>
+                <li>For full access, use the numeric project number from the same project as the client ID and key.</li>
+            </ol>
+        </details>
+        <form id="google-cloud-form" method="dialog" autocomplete="off">
+            <p><label>Access mode
+                <select id="google-cloud-mode" aria-describedby="google-cloud-mode-help">
+                    <option value="read-only">Read-only</option>
+                    <option value="full">Full access</option>
+                </select>
+            </label></p>
+            <p id="google-cloud-mode-help">Read-only requires the OAuth client ID. Full access also requires the Picker API key and numeric project number to enable imports.</p>
+            <p><label>OAuth client ID <input id="google-cloud-client-id" type="text" spellcheck="false" required></label></p>
+            <fieldset id="google-cloud-picker-fields" aria-label="Full access settings" hidden disabled>
+                <p><label>Picker API key <input id="google-cloud-api-key" type="text" spellcheck="false" required></label></p>
+                <p><label>Google Cloud project number <input id="google-cloud-project-number" type="text" inputmode="numeric" required></label></p>
+            </fieldset>
+            <p id="google-cloud-export-warning">Exports contain the saved settings and may include your Picker API key. Keep the file private and do not publish it.</p>
+            <input id="google-cloud-file" type="file" accept=".json,application/json" hidden>
+            <button id="import-google-cloud" type="button">Import configuration</button>
+            <button id="export-google-cloud" type="button" aria-describedby="google-cloud-export-warning" disabled>Export configuration</button>
+            <p id="google-cloud-error" role="alert"></p>
+            <button type="submit">Save settings</button>
+            <button id="reset-google-cloud" type="button">Reset settings</button>
+            <button id="close-google-cloud" type="button">Cancel</button>
+        </form>
+    </dialog>
     <dialog id="drive-authorization-notice" aria-labelledby="drive-authorization-title">
         <h2 id="drive-authorization-title">Before connecting to Google Drive</h2>
         <h3>Permissions</h3>
-        <p>SchoolSync can read your entire Google Drive. Google grants write access to files and folders you explicitly authorize or SchoolSync creates, subject to your Drive permissions. Authorizing a folder does not authorize its existing contents.</p>
+        <p>SchoolSync can read your entire Google Drive. <span id="drive-write-notice">Google grants write access to files and folders you explicitly authorize or SchoolSync creates, subject to your Drive permissions. Authorizing a folder does not authorize its existing contents.</span></p>
         <p>SchoolSync checks that import changes stay inside the validated SchoolSync/__imports hierarchy. It can move items to the trash, but it never permanently deletes files or empties the Drive trash.</p>
         <h3>Google verification</h3>
         <p>SchoolSync is in closed testing and has not completed Google's OAuth verification. The “Google hasn't verified this app” warning is expected. Google may offer “Back to safety” and “Continue” options.</p>
@@ -57,7 +94,8 @@
             <h2>Manage imports</h2>
             <button id="close-document-import" type="button">Back to documents</button>
             <div id="import-read-only" hidden>
-                <p>Write permission is missing. Grant it to upload documents or manage existing imports.</p>
+                <p id="import-missing-permissions">Write permission is missing. Grant it to upload documents or manage existing imports.</p>
+                <p id="import-configured-read-only" hidden>Read-only mode is selected. Choose Full access in Google Cloud settings to use imports.</p>
                 <button id="grant-import-permissions" type="button">Grant missing permissions</button>
             </div>
             <fieldset id="import-management-controls" aria-label="Import controls">

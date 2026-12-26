@@ -102,10 +102,6 @@ const maxImportFileSize = 200_000_000;
 const maxImportBatchSize = 500_000_000;
 const setupImportButton = document.getElementById("setup-import-access");
 const importAccessStatus = document.getElementById("import-access-status");
-const pickerConfig = {
-    apiKey: "AIzaSyA6QDi4cy0OAqVta7VTnvBvB3DjZx9JBac",
-    projectNumber: "45484178905"
-};
 let importPicker = null;
 let pickerLoader;
 const checkUnfinishedImportsButton = document.getElementById("check-unfinished-imports");
@@ -236,6 +232,10 @@ openDocumentImportButton.addEventListener("click", () => {
         return;
     }
     importReadOnlyMessage.hidden = requestSession.canUpload;
+    const configuredReadOnly = !googleCloudConfig?.apiKey;
+    document.getElementById("import-configured-read-only").hidden = !configuredReadOnly;
+    document.getElementById("import-missing-permissions").hidden = configuredReadOnly;
+    document.getElementById("grant-import-permissions").hidden = configuredReadOnly;
     importManagementControls.disabled = !requestSession.canUpload;
     documentBrowser.hidden = true;
     importForm.hidden = false;
@@ -436,6 +436,8 @@ async function openImportAuthorization() {
     setImportAccessControlsDisabled(true);
     importFields.disabled = true;
 
+    let openingPicker = false;
+    const pickerConfigError = "Google Picker rejected the request. Check the API key restrictions, enabled Picker API and project number in Google Cloud settings.";
     try {
         importAccessStatus.textContent = "Checking Drive import access…";
         const setup = await readImportSetup(requestSession);
@@ -443,7 +445,8 @@ async function openImportAuthorization() {
             showImportSetup(setup);
             return;
         }
-        if (!pickerConfig.apiKey || !pickerConfig.projectNumber) {
+        const pickerConfig = googleCloudConfig;
+        if (!pickerConfig?.apiKey || !pickerConfig.projectNumber) {
             throw new Error("Google Picker requires the browser API key and Google Cloud project number.");
         }
         importAccessStatus.textContent = "Opening Google Picker…";
@@ -451,6 +454,7 @@ async function openImportAuthorization() {
         if (!isSessionActive(requestSession)) {
             return;
         }
+        openingPicker = true;
         const picker = google.picker;
         const expectedIds = new Set(setup.pending.map(item => item.id));
         const onlyFolders = setup.pending.every(item => item.mimeType !== "application/json");
@@ -485,7 +489,7 @@ async function openImportAuthorization() {
                 const invalidSelection = action === picker.Action.PICKED
                     && (!documents?.length || documents.some(item => !expectedIds.has(item[picker.Document.ID])));
                 const feedback = action === picker.Action.CANCEL ? "Import authorization canceled."
-                    : action === "error" ? "Google Picker could not authorize the import items."
+                    : action === "error" ? pickerConfigError
                         : invalidSelection ? "Select only the listed items in Google Picker." : "";
                 try {
                     importAccessStatus.textContent = "Verifying Drive import access…";
@@ -515,7 +519,7 @@ async function openImportAuthorization() {
         if (isSessionActive(requestSession)) {
             importPicker?.dispose();
             importPicker = null;
-            importAccessStatus.textContent = error.message;
+            importAccessStatus.textContent = openingPicker ? pickerConfigError : error.message;
         }
     } finally {
         if (isSessionActive(requestSession) && !importPicker) {
@@ -650,6 +654,12 @@ async function createImportFile(parentPath, key, metadata, media, requestSession
     return { ...existing, recovered: true };
 }
 
+
+// Hash import bytes for duplicate detection and recovery.
+async function hashImportBytes(bytes) {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const sha256Pattern = /^[a-f0-9]{64}$/i;
 

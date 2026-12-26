@@ -1,8 +1,35 @@
 let session = null;
 let expirationTimer;
 let signInAttempt = 0;
+let revokingGoogleAccess = false;
 let reconsiderDrivePermissions = false;
 const googleConnectionPreference = "schoolsync.googleConnection";
+const googleCloudStorageKey = "schoolsync.googleCloud";
+const googleCloudSettingsButton = document.getElementById("google-cloud-settings");
+const googleCloudDialog = document.getElementById("google-cloud-dialog");
+const googleCloudError = document.getElementById("google-cloud-error");
+const googleCloudFile = document.getElementById("google-cloud-file");
+const exportGoogleCloudButton = document.getElementById("export-google-cloud");
+const googleCloudMode = document.getElementById("google-cloud-mode");
+const googleCloudPickerFields = document.getElementById("google-cloud-picker-fields");
+const googleCloudFields = {
+    clientId: {
+        input: document.getElementById("google-cloud-client-id"),
+        pattern: /^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/,
+        message: "Enter the OAuth client ID ending in .apps.googleusercontent.com."
+    },
+    apiKey: {
+        input: document.getElementById("google-cloud-api-key"),
+        pattern: /^AIza[A-Za-z0-9_-]{35}$/,
+        message: "Enter the 39-character Picker API key starting with AIza."
+    },
+    projectNumber: {
+        input: document.getElementById("google-cloud-project-number"),
+        pattern: /^[1-9][0-9]{0,18}$/,
+        message: "Enter the numeric Google Cloud project number."
+    }
+};
+let googleCloudConfig = null;
 const signInButton = document.getElementById("google-sign-in");
 const revokeAccessButton = document.getElementById("google-revoke-access");
 const grantDrivePermissionsButton = document.getElementById("grant-drive-permissions");
@@ -25,6 +52,205 @@ const pdfPage = document.getElementById("pdf-page");
 const pdfControls = pdfViewer.querySelectorAll("[data-page-step], [data-zoom-step]");
 const library = document.getElementById("library");
 let activePdf = null;
+
+
+// Validate the exact fields allowed in a saved or imported configuration.
+function validateGoogleCloudConfig(values) {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+        return null;
+    }
+    const keys = Object.keys(values);
+    if (keys.length !== 1 && keys.length !== 3) {
+        return null;
+    }
+    const config = {};
+    for (const [key, { pattern }] of Object.entries(googleCloudFields)) {
+        if (keys.length === 1 && key !== "clientId") {
+            continue;
+        }
+        const value = values[key];
+        if (typeof value !== "string" || !pattern.test(value)) {
+            return null;
+        }
+        config[key] = value;
+    }
+    return config;
+}
+
+
+// Load and validate the saved browser configuration.
+function loadGoogleCloudConfig() {
+    try {
+        return validateGoogleCloudConfig(JSON.parse(localStorage.getItem(googleCloudStorageKey)));
+    } catch {
+        return null;
+    }
+}
+
+
+// Determine the access mode from the validated fields.
+function getGoogleCloudMode(config) {
+    return config?.apiKey ? "full" : "read-only";
+}
+
+
+// Enable the additional fields only when full access is selected.
+function updateGoogleCloudMode() {
+    const readOnly = googleCloudMode.value === "read-only";
+    googleCloudPickerFields.hidden = readOnly;
+    googleCloudPickerFields.disabled = readOnly;
+    googleCloudError.textContent = "";
+}
+
+googleCloudMode.addEventListener("change", updateGoogleCloudMode);
+
+
+// Show the current values as plain text in the first-run and settings form.
+function openGoogleCloudSettings() {
+    for (const [key, { input }] of Object.entries(googleCloudFields)) {
+        input.value = googleCloudConfig?.[key] ?? "";
+    }
+    googleCloudMode.value = getGoogleCloudMode(googleCloudConfig);
+    exportGoogleCloudButton.disabled = !googleCloudConfig;
+    googleCloudFile.value = "";
+    updateGoogleCloudMode();
+    googleCloudDialog.showModal();
+}
+
+
+// End the old session when the settings change, including changes from another tab.
+function applyGoogleCloudConfig(config) {
+    if (JSON.stringify(config) === JSON.stringify(googleCloudConfig)) {
+        return;
+    }
+    googleCloudConfig = config;
+    exportGoogleCloudButton.disabled = !config;
+    disconnect(config ? "Google Cloud settings updated. Sign in with Google." : "Set up Google Cloud to sign in.");
+}
+
+
+// Save or remove configuration before applying it to the current session.
+function saveGoogleCloudConfig(config) {
+    try {
+        if (config) {
+            localStorage.setItem(googleCloudStorageKey, JSON.stringify(config));
+        } else {
+            localStorage.removeItem(googleCloudStorageKey);
+        }
+    } catch {
+        googleCloudError.textContent = "Could not update Google Cloud settings. Check your browser’s site storage permissions.";
+        return;
+    }
+    if (!config || JSON.stringify(config) !== JSON.stringify(googleCloudConfig)) {
+        rememberGoogleConnection(false);
+    }
+    applyGoogleCloudConfig(config);
+    googleCloudDialog.close();
+}
+
+
+googleCloudSettingsButton.addEventListener("click", openGoogleCloudSettings);
+
+// Validate the text fields before writing configuration.
+document.getElementById("google-cloud-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const config = {};
+    for (const [key, { input, pattern, message }] of Object.entries(googleCloudFields)) {
+        if (key !== "clientId" && googleCloudMode.value === "read-only") {
+            continue;
+        }
+        const value = input.value.trim();
+        if (!pattern.test(value)) {
+            googleCloudError.textContent = message;
+            input.focus();
+            return;
+        }
+        config[key] = value;
+    }
+    saveGoogleCloudConfig(config);
+});
+
+// Open the browser's file picker for a local configuration file.
+document.getElementById("import-google-cloud").addEventListener("click", () => googleCloudFile.click());
+
+// Validate the selected file and use the normal save flow after confirmation.
+googleCloudFile.addEventListener("change", async () => {
+    const file = googleCloudFile.files[0];
+    if (!file) {
+        return;
+    }
+    let config;
+    try {
+        if (file.size > 8192) {
+            throw new Error("Configuration file is too large.");
+        }
+        const { mode, ...values } = JSON.parse(await file.text());
+        config = validateGoogleCloudConfig(values);
+        if (!config || mode !== getGoogleCloudMode(config)) {
+            throw new Error("Invalid configuration.");
+        }
+    } catch {
+        config = null;
+    }
+    if (!googleCloudDialog.open || googleCloudFile.files[0] !== file) {
+        return;
+    }
+    googleCloudFile.value = "";
+    googleCloudError.textContent = "";
+    if (!config) {
+        googleCloudError.textContent = "Invalid configuration file. Check the JSON format, access mode and required Google Cloud identifiers.";
+        return;
+    }
+    if (googleCloudConfig && !window.confirm("Replace the saved Google Cloud configuration? Changing it ends your current SchoolSync session.")) {
+        return;
+    }
+    saveGoogleCloudConfig(config);
+});
+
+// Download only the validated saved settings and their access mode.
+exportGoogleCloudButton.addEventListener("click", () => {
+    const config = validateGoogleCloudConfig(googleCloudConfig);
+    if (!config) {
+        return;
+    }
+    const json = JSON.stringify({ mode: getGoogleCloudMode(config), ...config }, null, 2);
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "schoolsync-config.json";
+    link.click();
+    // Release the object URL after the download has started.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// Remove the saved settings and the remembered authorization preference.
+document.getElementById("reset-google-cloud").addEventListener("click", () => {
+    if (window.confirm("Reset the saved Google Cloud settings and end the current SchoolSync session?")) {
+        saveGoogleCloudConfig(null);
+    }
+});
+
+// Close settings without saving edits.
+document.getElementById("close-google-cloud").addEventListener("click", () => googleCloudDialog.close());
+
+// Keep other tabs from using a session tied to an outdated configuration.
+function syncGoogleCloudConfig(event) {
+    if ((event.key === googleCloudStorageKey || event.key === null) && event.storageArea === localStorage) {
+        applyGoogleCloudConfig(loadGoogleCloudConfig());
+    }
+}
+
+// Require configuration on first use, but leave sign-in as a separate user action.
+document.addEventListener("DOMContentLoaded", () => {
+    googleCloudConfig = loadGoogleCloudConfig();
+    window.addEventListener("storage", syncGoogleCloudConfig);
+    googleCloudSettingsButton.disabled = false;
+    signInButton.disabled = !googleCloudConfig;
+    if (!googleCloudConfig) {
+        authStatus.textContent = "Set up Google Cloud to sign in.";
+        openGoogleCloudSettings();
+    }
+});
 
 
 // Save or clear the non-sensitive authorization preference.
@@ -79,7 +305,7 @@ function disconnect(message) {
     document.getElementById("folder-path").textContent = "";
     document.getElementById("file-list").replaceChildren();
     document.getElementById("back-button").disabled = true;
-    signInButton.disabled = false;
+    signInButton.disabled = !googleCloudConfig || revokingGoogleAccess;
     grantDrivePermissionsButton.hidden = true;
     grantDrivePermissionsButton.disabled = false;
     authStatus.textContent = message;
@@ -103,7 +329,7 @@ function isSessionActive(requestSession) {
 // Display the permissions currently available to the user.
 function showDrivePermissions() {
     revokeAccessButton.disabled = !canRevokeGoogleAccess();
-    grantDrivePermissionsButton.hidden = Boolean(session?.canUpload);
+    grantDrivePermissionsButton.hidden = Boolean(session?.canUpload || (session?.canRead && !googleCloudConfig?.apiKey));
     grantDrivePermissionsButton.disabled = false;
     authStatus.textContent = !session?.canRead
         ? "Required Google Drive permissions were not granted. SchoolSync needs read access to open the library."
@@ -112,8 +338,12 @@ function showDrivePermissions() {
 }
 
 
-// Request the two Drive scopes and replace session state only after a valid token response.
+// Request the Drive scopes allowed by the selected mode and replace session state only after a valid token response.
 function requestDriveAuthorization(reconsider) {
+    if (!googleCloudConfig || revokingGoogleAccess) {
+        return;
+    }
+    const fullAccess = Boolean(googleCloudConfig.apiKey);
     const attempt = ++signInAttempt;
     const reopenImports = reconsider && !importForm.hidden;
     signInButton.disabled = true;
@@ -129,20 +359,20 @@ function requestDriveAuthorization(reconsider) {
                 signInButton.disabled = Boolean(session);
                 showDrivePermissions();
                 if (consentDenied !== true) {
-                    authStatus.textContent = "Google sign-in failed. Try signing in again.";
+                    authStatus.textContent = "Google sign-in failed. Check your OAuth client ID, authorized origin and test account, then try again.";
                 } else if (session?.canRead) {
                     authStatus.textContent = "Permission request declined. SchoolSync remains in read-only mode.";
                 }
             } else {
-                disconnect("Google sign-in failed. Try signing in again.");
+                disconnect("Google sign-in failed. Check your OAuth client ID, authorized origin and test account, then try again.");
             }
         }
     };
 
     try {
         const tokenClient = google.accounts.oauth2.initTokenClient({
-            client_id: "45484178905-2a4sv3tj63c7n2t1j35r2o5inh9pgo73.apps.googleusercontent.com",
-            scope: `${driveReadScope} ${driveFileScope}`,
+            client_id: googleCloudConfig.clientId,
+            scope: fullAccess ? `${driveReadScope} ${driveFileScope}` : driveReadScope,
             include_granted_scopes: false,
             error_callback: signInFailed,
 
@@ -158,7 +388,7 @@ function requestDriveAuthorization(reconsider) {
                 }
 
                 const canRead = Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveReadScope);
-                const hasFileAccess = Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveFileScope);
+                const hasFileAccess = fullAccess && Boolean(response.scope) && google.accounts.oauth2.hasGrantedAllScopes(response, driveFileScope);
                 const canUpload = canRead && hasFileAccess;
                 disconnect("");
                 session = {
@@ -199,6 +429,7 @@ function requestDriveAuthorization(reconsider) {
 // Show the privacy notice before starting a Google authorization request.
 function showDriveAuthorizationNotice(reconsider) {
     reconsiderDrivePermissions = reconsider;
+    document.getElementById("drive-write-notice").hidden = !googleCloudConfig?.apiKey;
     driveAuthorizationNotice.showModal();
 }
 
@@ -253,8 +484,9 @@ revokeAccessButton.addEventListener("click", async () => {
         return;
     }
     const token = session.token;
+    revokingGoogleAccess = true;
+    googleCloudSettingsButton.disabled = true;
     disconnect("Revoking Google access…");
-    signInButton.disabled = true;
 
     let confirmed = false;
     let revocationTimer;
@@ -273,7 +505,9 @@ revokeAccessButton.addEventListener("click", async () => {
             ? "Google access revoked. Sign in again to grant new permissions."
             : "SchoolSync is disconnected. Google access may still be authorized. To remove it manually, "
                 + "open Third-party connections in your Google Account, select SchoolSync and choose Remove access.";
-        signInButton.disabled = false;
+        revokingGoogleAccess = false;
+        googleCloudSettingsButton.disabled = false;
+        signInButton.disabled = !googleCloudConfig;
     }
 });
 

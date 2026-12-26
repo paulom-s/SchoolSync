@@ -7,6 +7,9 @@ client_secret*.json
 credentials.json
 token.json
 
+# Local SchoolSync configuration exports
+schoolsync-config*.json
+
 # Dependencies and caches
 __pycache__/
 node_modules/

@@ -19,8 +19,15 @@
     opacity: 0.65;
 }
 
-#drive-authorization-notice {
+#drive-authorization-notice,
+#google-cloud-dialog {
     max-width: min(32rem, 85vw);
+}
+
+#google-cloud-form input:not([hidden]) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
 }
 
 #pdf-page {
