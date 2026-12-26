@@ -1,14 +1,14 @@
 # SchoolSync — Project plan (V3.0)
 
 ## Purpose
-A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. ChatGPT assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
+A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
 
 ## Architecture
 - Public source code and static hosting on GitHub Pages.
 - Native HTML, CSS and JavaScript; Google Identity Services OAuth and Google Drive API.
 - Private school files remain in Drive. No server, external database or paid AI API planned.
 - PDF.js for integrated PDF viewing and text extraction; IndexedDB for a private local incremental search index.
-- ChatGPT processes imports on demand in a dedicated conversation.
+- AI assistant processes imports on demand in a dedicated conversation.
 
 ## Features and roadmap
 
@@ -34,8 +34,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Upload only new files in mixed batches, and create no folder when all selected files are duplicates.
 - Serialize imports to the same queue across tabs of the same browser profile. Avoid simultaneous imports into the same library from different devices or browser profiles; no distributed locking is planned. Retain the existing OAuth scopes and folder authorization checks.
 
-### 3. ChatGPT processing
-- Trigger processing manually in a dedicated ChatGPT conversation.
+### 3. AI-assisted processing
+- Trigger processing manually in a dedicated conversation with a compatible AI assistant.
 - Read queued images and metadata, transcribe and correct content, apply the relevant school instructions and format documents.
 - Identify the appropriate existing document; merge or update it without duplication and preserve the existing hierarchy.
 - Keep original imports until the output has been verified; report processing results and errors.
@@ -84,6 +84,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Use `__system/__global_instructions.txt`, `__system/__course_instructions.txt` and `__system/__formatting_instructions.txt` as UTF-8 `text/plain`, and `__system/__index.json` and `__system/__keyword_index.json` as UTF-8 `application/json`. Use a UTF-8 `text/plain` file named `__instructions.txt` in each relevant subject folder.
 - Reuse the existing `__imports/__pendings` folder and its contents when present.
 - Add an “Initialize SchoolSync” button for users without a library. Create the root folder and its required descendants and generic documents directly in the connected user's Drive using the existing OAuth scopes. No public Drive template or access to another user's Drive is required.
+- Replace `{{STRUCTURAL_INDEX_URL}}` and `{{KEYWORD_INDEX_URL}}` in newly created templates with verified direct Drive file URLs. Populate the structural index from verified folders and initialize the keyword index empty. Never publish personal IDs or overwrite existing instructions or indexes.
 - Detect existing libraries before creation. Do not overwrite existing files or create duplicate folders; support safe retries after interrupted initialization and verify the completed structure before opening the library.
 - Validate initialization, authorization and import behavior on desktop and mobile.
 
@@ -95,7 +96,7 @@ A personal school library for browsing, importing, organizing and searching cour
 5. Final security audit, desktop/mobile and independent-account validation, documentation and public release decision.
 
 ## Learning workflow
-Existing course documents should be suitable for revision. ChatGPT can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
+Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
 
 ## Current technical configuration
 - Google Identity Services uses the validated runtime OAuth client ID. Picker uses the validated runtime project number and browser API key. Configuration values are passed as SDK arguments and rendered only as form values. Google endpoints and the CSP are fixed.
@@ -113,7 +114,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Explicit Google access revocation manually validated.
 - [x] Full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation validated.
 - [x] Manual interruption recovery by refreshing during uploads validated.
-- [x] Partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end ChatGPT processing validated. Cross-device concurrent imports are a documented limitation.
+- [x] Partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end AI assistant processing validated. Cross-device concurrent imports are a documented limitation.
 - [x] Unified Picker authorization after revocation validated, including mixed folder/file selection and partial or cancelled selection.
 - [ ] Review Cloud key restrictions and previously published identifiers during individual configuration migration.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
@@ -131,7 +132,7 @@ Existing course documents should be suitable for revision. ChatGPT can generate 
 - [x] Unified Drive import access setup.
 - [x] Integrated PDF reader.
 - [x] Document import queue.
-- [x] ChatGPT processing workflow and queue integration validated.
+- [x] AI-assisted processing workflow and queue integration validated.
 - [ ] Local search and indexing.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
