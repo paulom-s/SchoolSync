@@ -22,7 +22,7 @@ A public release is planned around a shared website where each user connects the
 - Sign in with Google and browse your private school library.
 - Initialize a library with your own school level, subjects and optional sub-subjects.
 - Read PDFs, plain text, Markdown and raster images in the browser. Open other files in Google apps or download them when Drive provides access.
-- Plan weekly or alternating lessons, export an ICS calendar and manage tasks, events and notes.
+- Plan weekly or alternating lessons, import and export supported ICS calendars, and manage tasks, events and notes independently for each school year.
 - Import mixed photos, PDFs and office documents with a verified destination and optional processing comments.
 - Skip duplicate files, preserve selected originals and recover interrupted imports.
 - Restore unfinished imports in stages and manage the preserved-file registry on demand.
@@ -36,7 +36,7 @@ Avoid simultaneous imports into the same library from different devices or brows
 
 Use **Library** to return from imports, and the folder path to jump to a parent. On small screens navigation moves to the top. Choose System, Light or Dark next to **Settings**.
 
-Use **•••** on a subject to pick an emoji or restore the default folder. Icons and themes sync to the connected library when authorized. Read-only changes stay local. In the PDF reader, use **Fit to width** or **Fit to page** and press Escape to return.
+Use **•••** on a subject to pick an emoji or restore the default folder. Themes sync globally and subject icons sync within their school year when authorized. Read-only changes stay local. In the PDF reader, use **Fit to width** or **Fit to page** and press Escape to return.
 
 On first use, **Google Cloud settings** opens automatically. Reopen it from **Settings**. **Read-only** requires an OAuth client ID and lets you browse Drive and view PDFs. **Full access** also requires the Picker API key and numeric project number from the same project and enables imports after Google grants the required permissions. SchoolSync checks formats when saving. Google checks the credentials during sign-in and Picker authorization. Edit, switch modes or reset from the same settings. Changing or resetting them ends the local session.
 
@@ -50,7 +50,7 @@ If Drive has no SchoolSync library, sign in with both Drive permissions and choo
 
 Select a school year in **Workspace**. **Global library** opens the root. **Settings → Set default workspace** remembers a year for sign-in. Selecting it again and using **Clear default workspace** restores the global start page. Timetable and Tasks belong to the selected year.
 
-Before setup, back up any existing data. Move each planner JSON file into the appropriate year's `__planner/` folder. Separate mixed years manually. Replace the global `__system/preferences.json` with [the global template](templates/preferences.json), retaining your theme. Put each year's icons into its own `__system/preferences.json` using [the workspace template](templates/workspace_preferences.json). Keep global indexes and imports in place. No automatic migration runs.
+The current hierarchy is defined by [the structure manifest](templates/structure.json). Global preferences use [version 2](templates/preferences.json); each year has [version 1 preferences](templates/workspace_preferences.json) and its own planner files. Keep global indexes and imports in place. Existing libraries must already use the current layout; no automatic migration runs. Back up data before any manual changes.
 
 SchoolSync checks global components at sign-in and checks each school year when you open it. With full access, **Set up workspace** appears when missing workspace components can be created or editable files need a grant. Read the listed paths, authorize the requested items in Picker if needed, then confirm creation. If setup is interrupted, reopen it to check which components still need attention. Use **Settings → Refresh workspace** after external edits. Missing global instructions, indexes or import infrastructure are reported separately.
 
