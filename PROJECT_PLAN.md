@@ -129,7 +129,7 @@ Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or no
 1. Lightweight structural and keyword index search (section 4).
 2. AI import-processing shortcut (section 3).
 3. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
-4. Google Cloud setup guide, AI assistant skill and scheduled processing validation, and public release decision.
+4. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and public release readiness.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -180,7 +180,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.
-- [ ] Google Cloud setup documentation and final validation.
+- [ ] Google Cloud setup guide published; validate it on a second independent project.
 - [x] Explicit Google access revocation implemented.
 - [ ] Final security audit before public release.
 - [x] Authorization and import validation.
