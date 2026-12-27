@@ -231,6 +231,7 @@ async function resolveImportDestination(requestSession, level, subject, automati
             throw new Error("Select a valid destination or review the saved rule in Configure subjects.");
         }
     } else {
+        await ensureSubjectChildren(subject, requestSession);
         const child = subject.subSubjects.find(item => item.id === automaticId);
         if (subject.subSubjects.length && !child) {
             throw new Error("Select a destination folder before uploading.");
@@ -287,6 +288,22 @@ function renderRulePreview(editor) {
     rulePreview.append(title);
     if (mode === "automatic") {
         const subject = importSubjects.get(editor.subject.id);
+        if (subject?.subSubjects === null) {
+            title.textContent = "Loading destination folders…";
+            ensureSubjectChildren(subject, editor.session).then(
+                // Do not update a different subject after a slower request.
+                () => {
+                    if (ruleEditor === editor && editor.subject?.id === subject.id && isSessionActive(editor.session)) {
+                        renderRulePreview(editor);
+                        if (importSubject.value === subject.id) updateImportSubSubjects();
+                    }
+                }
+            ).catch(
+                // Keep lookup errors in the current preview only.
+                error => { title.textContent = error.message; }
+            );
+            return;
+        }
         const names = subject?.subSubjects?.map(({ name }) => name) ?? [];
         title.textContent += names.length ? `: ${names.join(", ")}` : `: ${editor.subject.name}`;
         return;
@@ -298,9 +315,16 @@ function renderRulePreview(editor) {
     const list = document.createElement("ul");
     for (const [index, path] of paths.entries()) {
         const item = document.createElement("li");
-        const label = destinationLabel({ subject: editor.subject, paths }, path);
+        const label = path.at(-1)?.name ?? editor.subject.name;
         const full = [editor.subject, ...path].map(({ name }) => name).join(" / ");
-        item.textContent = label === full ? full : `${label} — ${full}`;
+        const name = document.createElement("strong");
+        name.textContent = label;
+        item.append(name);
+        if (label !== full) {
+            const location = document.createElement("small");
+            location.textContent = full;
+            item.append(location);
+        }
         if (editor.session.canUpload) {
             const remove = document.createElement("button");
             remove.type = "button";
@@ -310,7 +334,8 @@ function renderRulePreview(editor) {
                 paths.splice(index, 1);
                 renderRulePreview(editor);
             });
-            item.append(" ", remove);
+            remove.setAttribute("aria-label", "Remove " + full);
+            item.append(remove);
         }
         list.append(item);
     }
@@ -328,7 +353,8 @@ function makeRuleTreeNode(editor, folder, path) {
     label.append(input, ` ${folder.name}`);
     const branch = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = `Subfolders of ${folder.name}`;
+    summary.setAttribute("aria-label", "Subfolders of " + folder.name);
+    summary.title = "Show or hide subfolders";
     const content = document.createElement("ul");
     branch.append(summary, content);
     item.append(label, branch);
@@ -376,6 +402,12 @@ function makeRuleTreeNode(editor, folder, path) {
 }
 
 
+// Keep the footer action in sync with the editable rule fields.
+function disableRuleEditing(disabled) {
+    ruleEdit.disabled = disabled;
+    document.getElementById("rule-save").disabled = disabled;
+}
+
 // Restore the selected subject snapshot and reset its unsaved draft.
 function selectRuleSubject(editor) {
     editor.subject = editor.subjects.find(item => item.id === ruleSubject.value);
@@ -386,7 +418,7 @@ function selectRuleSubject(editor) {
     ruleStatus.textContent = !editor.subject ? "No subjects were found in this level."
         : !editor.session.canUpload ? "Read-only access. You can view saved rules."
         : editor.subject.stale ? "This subject is missing. Choose Automatic detection to remove its rule." : "";
-    ruleEdit.disabled = !editor.session.canUpload || !editor.subject;
+    disableRuleEditing(!editor.session.canUpload || !editor.subject);
     ruleBrowser.replaceChildren();
     if (editor.subject && !editor.subject.stale && editor.session.canUpload) {
         const tree = document.createElement("ul");
@@ -414,11 +446,11 @@ document.getElementById("configure-subjects").addEventListener("click", async ()
     ruleBrowser.replaceChildren();
     rulePreview.replaceChildren();
     ruleModeHelp.textContent = "";
-    ruleEdit.disabled = true;
+    disableRuleEditing(true);
     ruleStatus.textContent = "Loading subject rules…";
     ruleDialog.showModal();
     try {
-        const snapshot = await loadDestinationRules(requestSession);
+        const snapshot = requestSession.destinationRules ?? await loadDestinationRules(requestSession);
         const { naming } = await loadLibraryManifest();
         await checkDestinationPath(requestSession, { level, path: [] });
         const subjects = await listLibraryFolders(level.id, requestSession, naming);
@@ -529,7 +561,7 @@ document.getElementById("subject-configuration-form").addEventListener("submit",
         return;
     }
     editor.saving = true;
-    ruleEdit.disabled = true;
+    disableRuleEditing(true);
     ruleSubject.disabled = true;
     ruleStatus.textContent = "Saving destination rules…";
     try {
@@ -557,7 +589,7 @@ document.getElementById("subject-configuration-form").addEventListener("submit",
     } finally {
         editor.saving = false;
         if (ruleEditor === editor) {
-            ruleEdit.disabled = false;
+            disableRuleEditing(false);
             ruleSubject.disabled = false;
         }
     }

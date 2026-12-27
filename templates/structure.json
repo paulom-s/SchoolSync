@@ -1,54 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "root": "SchoolSync",
-  "folders": [
-    "__system",
-    "__imports",
-    "__imports/__pendings"
-  ],
-  "files": [
-    {
-      "path": "__system/__global_instructions.txt",
-      "template": "__global_instructions.txt",
-      "mimeType": "text/plain"
-    },
-    {
-      "path": "__system/__course_instructions.txt",
-      "template": "__course_instructions.txt",
-      "mimeType": "text/plain"
-    },
-    {
-      "path": "__system/__formatting_instructions.txt",
-      "template": "__formatting_instructions.txt",
-      "mimeType": "text/plain"
-    },
-    {
-      "path": "__system/__index.json",
-      "generator": "structuralIndex",
-      "mimeType": "application/json",
-      "template": "__index.json"
-    },
-    {
-      "path": "__system/__keyword_index.json",
-      "generator": "keywordIndex",
-      "mimeType": "application/json",
-      "template": "__keyword_index.json"
-    },
-    {
-      "path": "__imports/import_config.json",
-      "template": "import_config.json",
-      "mimeType": "application/json"
-    },
-    {
-      "path": "__imports/preserved_files.json",
-      "template": "preserved_files.json",
-      "mimeType": "application/json"
-    }
-  ],
   "dynamic": {
-    "level": {
-      "nameSource": "user"
-    },
     "subject": {
       "nameSource": "user",
       "files": [
@@ -58,9 +11,6 @@
           "mimeType": "text/plain"
         }
       ]
-    },
-    "subSubject": {
-      "nameSource": "user"
     }
   },
   "naming": {
@@ -71,6 +21,81 @@
     "hiddenPrefix": ".",
     "hiddenExceptions": [
       ".Ressources"
+    ]
+  },
+  "global": {
+    "folders": [
+      "__system",
+      "__imports",
+      "__imports/__pendings"
+    ],
+    "files": [
+      {
+        "path": "__system/__global_instructions.txt",
+        "template": "__global_instructions.txt",
+        "mimeType": "text/plain"
+      },
+      {
+        "path": "__system/__course_instructions.txt",
+        "template": "__course_instructions.txt",
+        "mimeType": "text/plain"
+      },
+      {
+        "path": "__system/__formatting_instructions.txt",
+        "template": "__formatting_instructions.txt",
+        "mimeType": "text/plain"
+      },
+      {
+        "path": "__system/__index.json",
+        "generator": "structuralIndex",
+        "mimeType": "application/json",
+        "template": "__index.json"
+      },
+      {
+        "path": "__system/__keyword_index.json",
+        "generator": "keywordIndex",
+        "mimeType": "application/json",
+        "template": "__keyword_index.json"
+      },
+      {
+        "path": "__imports/import_config.json",
+        "template": "import_config.json",
+        "mimeType": "application/json"
+      },
+      {
+        "path": "__imports/preserved_files.json",
+        "template": "preserved_files.json",
+        "mimeType": "application/json"
+      },
+      {
+        "path": "__system/preferences.json",
+        "template": "preferences.json",
+        "mimeType": "application/json"
+      }
+    ]
+  },
+  "schoolYear": {
+    "nameSource": "user",
+    "folders": [
+      "__system",
+      "__planner"
+    ],
+    "files": [
+      {
+        "path": "__system/preferences.json",
+        "template": "workspace_preferences.json",
+        "mimeType": "application/json"
+      },
+      {
+        "path": "__planner/timetable.json",
+        "template": "timetable.json",
+        "mimeType": "application/json"
+      },
+      {
+        "path": "__planner/tasks.json",
+        "template": "tasks.json",
+        "mimeType": "application/json"
+      }
     ]
   }
 }

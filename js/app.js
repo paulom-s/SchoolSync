@@ -49,7 +49,7 @@ const pdfViewer = document.getElementById("pdf-viewer");
 const pdfClose = document.getElementById("pdf-close");
 const pdfStatus = document.getElementById("pdf-status");
 const pdfPage = document.getElementById("pdf-page");
-const pdfControls = pdfViewer.querySelectorAll("[data-page-step], [data-zoom-step]");
+const pdfControls = pdfViewer.querySelectorAll("[data-page-step], [data-zoom-step], [data-fit]");
 const library = document.getElementById("library");
 let activePdf = null;
 
@@ -94,6 +94,21 @@ function getGoogleCloudMode(config) {
 }
 
 
+// Mask each identifier independently without changing its value.
+function setCloudVisibility(button, visible) {
+    const input = document.getElementById(button.getAttribute("aria-controls"));
+    input.type = visible ? "text" : "password";
+    button.setAttribute("aria-label", (visible ? "Hide " : "Show ") + input.labels[0].textContent);
+}
+
+const visibilityButtons = googleCloudDialog.querySelectorAll(".credential button");
+for (const button of visibilityButtons) {
+    // Toggle only the associated field.
+    button.addEventListener("click", () => {
+        setCloudVisibility(button, button.previousElementSibling.type === "password");
+    });
+}
+
 // Enable the additional fields only when full access is selected.
 function updateGoogleCloudMode() {
     const readOnly = googleCloudMode.value === "read-only";
@@ -107,6 +122,7 @@ googleCloudMode.addEventListener("change", updateGoogleCloudMode);
 
 // Show the current values as plain text in the first-run and settings form.
 function openGoogleCloudSettings() {
+    for (const button of visibilityButtons) setCloudVisibility(button, false);
     for (const [key, { input }] of Object.entries(googleCloudFields)) {
         input.value = googleCloudConfig?.[key] ?? "";
     }
@@ -124,6 +140,7 @@ function applyGoogleCloudConfig(config) {
         return;
     }
     googleCloudConfig = config;
+    cloudSetup.hidden = Boolean(config);
     exportGoogleCloudButton.disabled = !config;
     disconnect(config ? "Google Cloud settings updated. Sign in with Google." : "Set up Google Cloud to sign in.");
 }
@@ -246,9 +263,60 @@ function syncGoogleCloudConfig(event) {
     }
 }
 
+const themeSelect = document.getElementById("theme");
+const folderStatus = document.getElementById("folder-status");
+const levelLinks = document.getElementById("level-links");
+const cloudSetup = document.getElementById("setup-cloud");
+
+// Follow the OS unless the user chooses a fixed palette.
+function applyTheme(value) {
+    themeSelect.value = ["light", "dark"].includes(value) ? value : "system";
+    document.documentElement.dataset.theme = themeSelect.value;
+}
+
+try {
+    applyTheme(localStorage.getItem("schoolsync.theme"));
+} catch {
+    applyTheme("system");
+}
+
+// Remember only the appearance preference, independently of Cloud configuration.
+themeSelect.addEventListener("change", () => {
+    applyTheme(themeSelect.value);
+    if (session?.rootFolderId) {
+        changeAppearance(null, themeSelect.value);
+        return;
+    }
+    try {
+        localStorage.setItem("schoolsync.theme", themeSelect.value);
+    } catch {
+        // The current page still uses the selected theme.
+    }
+});
+
+cloudSetup.addEventListener("click", openGoogleCloudSettings);
+
+// Dismiss the settings menu when the user leaves it.
+document.addEventListener("click", event => {
+    if (!event.target.closest("#settings summary")) document.getElementById("settings").open = false;
+});
+
+// Support keyboard dismissal without interfering with native dialogs.
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    const settings = document.getElementById("settings");
+    if (settings.open) {
+        settings.open = false;
+        settings.querySelector("summary").focus();
+    } else if (activePdf) {
+        closePdf();
+    }
+});
+
 // Require configuration on first use, but leave sign-in as a separate user action.
 document.addEventListener("DOMContentLoaded", () => {
     googleCloudConfig = loadGoogleCloudConfig();
+    cloudSetup.hidden = Boolean(googleCloudConfig);
     window.addEventListener("storage", syncGoogleCloudConfig);
     googleCloudSettingsButton.disabled = false;
     signInButton.disabled = !googleCloudConfig;
@@ -306,8 +374,15 @@ function disconnect(message) {
         previousSession.importAuthorized = false;
     }
     clearTimeout(expirationTimer);
+    resetWorkspace(previousSession);
     resetPhotoImport();
     currentFolderPath = [];
+    document.getElementById("welcome").hidden = false;
+    folderStatus.textContent = "";
+    levelLinks.replaceChildren();
+    subjectGrid.replaceChildren();
+    iconPicker.close();
+    closeDocumentImportButton.disabled = true;
     document.getElementById("folder-path").textContent = "";
     document.getElementById("file-list").replaceChildren();
     document.getElementById("back-button").disabled = true;
@@ -415,6 +490,7 @@ function requestDriveAuthorization(reconsider) {
 
                 signInButton.disabled = true;
                 library.hidden = !canRead;
+                document.getElementById("welcome").hidden = true;
                 showDrivePermissions();
                 if (canRead) {
                     if (!canUpload) {
@@ -740,7 +816,13 @@ function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed
     if (reopenImports) {
         openDocumentImportButton.click();
     }
-    updateLibraryCatalog(requestSession, false, seed);
+    const listing = listFolderContents([root]);
+    requestSession.root = root;
+    themeSelect.disabled = true;
+    updateLibraryCatalog(requestSession, false, seed, listing).then(
+        // Resolve defaults only after discovering the live workspace IDs.
+        () => refreshWorkspace(requestSession, true)
+    );
     loadDestinationRules(requestSession).then(
         // The catalogue can finish before the Drive rule snapshot.
         () => {
@@ -752,12 +834,122 @@ function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed
         // Report unavailable rules without preventing library browsing or import recovery.
         error => { if (isSessionActive(requestSession)) destinationStatus.textContent = error.message; }
     );
-    if (!seed) {
-        reportExistingLibraryStructure(requestSession);
-    }
-    return listFolderContents([root]);
+    return listing;
 }
 
+
+// Keep the workspace selection independent of the global library breadcrumb.
+function renderLevelLinks() {
+    levelLinks.replaceChildren();
+    if (!session?.libraryCatalog) return;
+    const label = document.createElement("label");
+    label.textContent = "Workspace";
+    const select = document.createElement("select");
+    select.id = "workspace-select";
+    select.add(new Option("Global library", ""));
+    for (const level of session.libraryCatalog.levels) select.add(new Option(level.name, level.id));
+    select.value = session.level?.id ?? "";
+    select.disabled = Boolean(session.workspaceBusy || session.catalogLoading || session.importSelectionBusy || session.uploading);
+    // Switch through the same verified path as opening a level from the root.
+    select.addEventListener("change", () => refreshWorkspace(session, false, select.value));
+    label.append(select);
+    levelLinks.append(label);
+}
+
+// Make each parent accessible without parsing Drive names as markup.
+function renderFolderPath(path) {
+    const trail = document.getElementById("folder-path");
+    trail.replaceChildren();
+    for (const [index, folder] of path.entries()) {
+        const current = index === path.length - 1;
+        const part = document.createElement(current ? "h2" : "button");
+        part.textContent = index ? folder.name : "Library";
+        if (!current) {
+            // Return to the selected ancestor.
+            part.addEventListener("click", () => listFolderContents(path.slice(0, index + 1)));
+        } else {
+            part.tabIndex = -1;
+        }
+        trail.append(part);
+    }
+    renderLevelLinks();
+    if (documentBrowser.contains(document.activeElement) || document.activeElement === document.body) {
+        trail.lastElementChild.focus();
+    }
+}
+
+const subjectGrid = document.getElementById("subject-grid");
+const iconPicker = document.getElementById("icon-picker");
+const customIcon = document.getElementById("custom-icon");
+const iconError = document.getElementById("icon-error");
+let iconTarget;
+
+// Accept a single emoji grapheme, including joined emoji and flags.
+function isSubjectEmoji(value) {
+    return value.length <= 32 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(value)
+        && [...new Intl.Segmenter().segment(value)].length === 1;
+}
+
+// Save only the active account's local display preference.
+function saveSubjectIcon(value) {
+    if (!iconTarget || !isSessionActive(iconTarget.session)) return;
+    if (value !== null && !isSubjectEmoji(value)) {
+        iconError.textContent = "Enter one emoji.";
+        return;
+    }
+    changeAppearance(iconTarget.key, value);
+    iconPicker.close();
+}
+
+for (const emoji of "📚 📐 🔬 🌍 🎨 🎵 🧪 💻 🏛️ ⚽ 📝 🧠 🧬 🔭 🌱 💡 🎭 📊 🗺️ 🧩 ⭐ 🚀 📖 🎓".split(" ")) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.textContent = emoji;
+    // Apply a suggested emoji immediately.
+    option.addEventListener("click", () => saveSubjectIcon(emoji));
+    document.getElementById("emoji-options").append(option);
+}
+
+// Allow a pasted or typed emoji as well as the suggested icons.
+iconPicker.addEventListener("submit", event => {
+    event.preventDefault();
+    saveSubjectIcon(customIcon.value.trim());
+});
+// Restore the standard folder without a stored override.
+document.getElementById("reset-icon").addEventListener("click", () => saveSubjectIcon(null));
+// Discard changes without writing a preference.
+document.getElementById("cancel-icon").addEventListener("click", () => iconPicker.close());
+// Release private references when the dialog closes.
+iconPicker.addEventListener("close", () => {
+    iconTarget = null;
+    customIcon.value = "";
+    document.getElementById("icon-title").textContent = "Subject icon";
+});
+
+// Add an account-scoped icon and its contextual action to a subject.
+function decorateSubject(item, file, requestSession) {
+    const icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    item.firstElementChild.prepend(icon);
+    if (!requestSession.accountId || !isLibraryId(file.id)) return;
+    const key = file.id;
+    icon.dataset.subject = key;
+    icon.textContent = subjectIcon(key);
+    const menu = document.createElement("button");
+    menu.textContent = "•••";
+    menu.title = "Change subject icon";
+    menu.setAttribute("aria-label", "Change icon for " + file.name);
+    menu.setAttribute("aria-haspopup", "dialog");
+    // Open the icon choices without navigating into the folder.
+    menu.addEventListener("click", () => {
+        iconTarget = { key, icon, session: requestSession };
+        document.getElementById("icon-title").textContent = "Subject icon · " + file.name;
+        iconError.textContent = "";
+        customIcon.value = icon.textContent;
+        iconPicker.showModal();
+    });
+    item.append(menu);
+}
 
 // Load a folder and update its path and list together when the latest request succeeds.
 async function listFolderContents(folderPath) {
@@ -768,7 +960,19 @@ async function listFolderContents(folderPath) {
     const requestSession = session;
     const folder = folderPath[folderPath.length - 1];
     const query = `'${folder.id}' in parents and trashed = false`;
-    let files = await listDriveFiles(query, "id,name,mimeType", requestSession, navigationController.signal);
+    folderStatus.textContent = "Loading folder…";
+    let files = await listDriveFiles(query, "id,name,mimeType,size,webViewLink,webContentLink,capabilities(canDownload)", requestSession, navigationController.signal);
+    let naming;
+    if (files && folderPath.length === 2 && request === navigationRequest) {
+        try {
+            ({ naming } = await loadLibraryManifest());
+            if (!isDiscoverableLibraryName(folder.name, naming)) naming = null;
+            if (naming && !requestSession.accountId) await identifyLibraryAccount(requestSession);
+        } catch {
+            // Browsing remains available if the catalog or account lookup fails.
+        }
+    }
+    if (request === navigationRequest) folderStatus.textContent = "";
 
     if (!files || request !== navigationRequest || !isSessionActive(requestSession)) {
         return;
@@ -785,14 +989,18 @@ async function listFolderContents(folderPath) {
             || nameCollator.compare(first.name, second.name);
     });
 
+    if (folderPath.length === 1) {
+        // Keep only visible root folders for the current session.
+        requestSession.rootFolders = files.filter(file => file.mimeType === folderMimeType);
+    }
     currentFolderPath = folderPath;
-    document.getElementById("folder-path").textContent = folderPath.map(
-        // Use the display name for each folder in the path.
-        (ancestor) => ancestor.name
-    ).join(" / ");
+    closeDocumentImportButton.disabled = false;
+    renderFolderPath(folderPath);
+    if (!files.length) folderStatus.textContent = "This folder is empty.";
     document.getElementById("back-button").disabled = folderPath.length === 1;
     const fileList = document.getElementById("file-list");
 
+    subjectGrid.replaceChildren();
     fileList.replaceChildren();
 
     for (const file of files) {
@@ -802,24 +1010,35 @@ async function listFolderContents(folderPath) {
             const button = document.createElement("button");
             button.textContent = file.name;
 
+            item.className = file.name === ".Ressources" ? "folder resources" : "folder";
             // Open the subfolder with the path shown in this list.
             button.addEventListener("click", () => {
-                listFolderContents([...folderPath, file]);
+                if (folderPath.length === 1 && session.libraryCatalog?.levels.some(
+                    // Only direct discovered levels can become workspaces.
+                    level => level.id === file.id
+                )) refreshWorkspace(session, false, file.id);
+                else listFolderContents([...folderPath, file]);
             });
 
             item.appendChild(button);
-        } else if (file.mimeType === "application/pdf") {
+            if (naming && requestSession.level?.id === folder.id && isDiscoverableLibraryName(file.name, naming)) {
+                decorateSubject(item, file, requestSession);
+                subjectGrid.append(item);
+                continue;
+            }
+        } else if (viewerKind(file) && file.capabilities?.canDownload !== false) {
             const button = document.createElement("button");
             button.textContent = file.name;
 
-            // Open the selected PDF.
+            item.className = viewerKind(file);
+            // Open the selected supported document.
             button.addEventListener("click", () => {
-                openPdf(file, button);
+                openDocument(file, button);
             });
 
             item.appendChild(button);
         } else {
-            item.textContent = file.name;
+            renderFileActions(item, file);
         }
 
         fileList.appendChild(item);
@@ -835,24 +1054,156 @@ document.getElementById("back-button").addEventListener("click", () => {
 });
 
 
+// Allow only HTTPS links supplied by Drive for the matching Google service.
+function googleFileLink(value, hosts) {
+    if (!value) return null;
+    try {
+        const url = new URL(value);
+        return hosts.includes(url.origin) && !url.username && !url.password ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
+// Use Drive's browser links without exposing access tokens or attempting Office conversion.
+function renderFileActions(item, file) {
+    const apps = new Map([
+        ["application/vnd.google-apps.document", "Docs"],
+        ["application/vnd.google-apps.spreadsheet", "Sheets"],
+        ["application/vnd.google-apps.presentation", "Slides"]
+    ]);
+    const app = apps.get(file.mimeType);
+    const open = googleFileLink(file.webViewLink, ["https://drive.google.com", "https://docs.google.com",
+        "https://sheets.google.com", "https://slides.google.com"]);
+    const download = file.capabilities?.canDownload === true && googleFileLink(file.webContentLink,
+        ["https://drive.google.com", "https://drive.usercontent.google.com"]);
+    const label = document.createElement("span");
+    label.textContent = file.name;
+    item.className = "external-file";
+    item.append(label);
+    for (const [href, text] of [[open, "Open in Google " + (app ?? "Drive")], [download, "Download"]]) {
+        if (!href) continue;
+        const link = document.createElement("a");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = text;
+        item.append(link);
+    }
+    if (!open && !download) item.append("Preview and actions unavailable");
+}
+
+// Allow only plain text, PDF and known raster media in the local reader.
+function viewerKind(file) {
+    if (file.mimeType === "application/pdf") return "pdf";
+    if (["text/plain","text/markdown","text/x-markdown"].includes(file.mimeType)
+        || (file.mimeType === "application/octet-stream" && /\.(txt|md|markdown)$/i.test(file.name))) return "text";
+    if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(imageMime(file))) return "image";
+    return null;
+}
+
+// Normalize common JPEG aliases while retaining the binary signature check.
+function imageMime(file) {
+    const mime = file.mimeType?.split(";")[0].trim().toLowerCase();
+    if (["image/jpg","image/pjpeg"].includes(mime)
+        || (mime === "application/octet-stream" && /\.jpe?g$/i.test(file.name))) return "image/jpeg";
+    return mime;
+}
+
+// Read JPEG frame dimensions before decoding to keep large photographs within canvas limits.
+function jpegOptions(data) {
+    const bytes = new DataView(data);
+    let offset = 2;
+    while (offset + 9 < data.byteLength && bytes.getUint8(offset++) === 255) {
+        const marker = bytes.getUint8(offset++);
+        if (marker === 218 || marker === 217) break;
+        const length = bytes.getUint16(offset);
+        if (length < 2) break;
+        if ([192,193,194].includes(marker)) {
+            const height = bytes.getUint16(offset + 3);
+            const width = bytes.getUint16(offset + 5);
+            const ratio = Math.min(1, 8192 / Math.max(width,height), Math.sqrt(32000000 / (width * height)));
+            if (ratio < 1) return { resizeWidth: Math.max(1, Math.floor(width * ratio)) };
+            break;
+        }
+        offset += length;
+    }
+    return {};
+}
+
+// Check raster signatures before passing bytes to a browser decoder.
+function rasterSignature(data, type) {
+    const header = String.fromCharCode(...new Uint8Array(data, 0, Math.min(12, data.byteLength)));
+    if (type === "image/png") return header.startsWith("\x89PNG\r\n\x1a\n");
+    if (type === "image/jpeg") return header.startsWith("\xff\xd8\xff");
+    if (type === "image/gif") return /^GIF8[79]a/.test(header);
+    return type === "image/webp" && header.startsWith("RIFF") && header.endsWith("WEBP");
+}
+
+// Resize the original bitmap without allocating another canvas at each zoom step.
+function resizeImage(reader) {
+    const canvas = reader.image;
+    const width = (pdfPage.clientWidth - 1) / canvas.width;
+    const height = (pdfPage.clientHeight - 1) / canvas.height;
+    const fit = reader.fit === "page" ? Math.min(width, height) : width;
+    canvas.style.width = Math.max(1, Math.floor(canvas.width * fit * reader.zoom)) + "px";
+    updatePdfControls(reader);
+}
+
+// Use plain text nodes and a local raster canvas, never document markup.
+async function renderPreview(reader, file, data) {
+    if (reader.kind === "text") {
+        const text = document.createElement("pre");
+        text.textContent = new TextDecoder().decode(data) || "Empty text file.";
+        pdfPage.replaceChildren(text);
+    } else {
+        const type = imageMime(file);
+        if (!rasterSignature(data, type)) throw new Error("Drive returned unexpected image data.");
+        const blob = new Blob([data], { type });
+        const bitmap = await createImageBitmap(blob, type === "image/jpeg" ? jpegOptions(data) : {});
+        try {
+            if (reader !== activePdf) return;
+            if (bitmap.width * bitmap.height > 40000000) {
+                pdfStatus.textContent = "Decoded image exceeds the 40 megapixel preview limit.";
+                return;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            canvas.setAttribute("aria-label", file.name);
+            canvas.getContext("2d").drawImage(bitmap, 0, 0);
+            reader.image = canvas;
+            pdfPage.replaceChildren(canvas);
+            resizeImage(reader);
+        } finally {
+            bitmap.close();
+        }
+    }
+    pdfStatus.textContent = "";
+}
+
 // Update the page count, zoom and available controls.
 function updatePdfControls(pdf) {
     document.getElementById("pdf-page-count").textContent = pdf.document
         ? `Page ${pdf.page} of ${pdf.document.numPages}` : "";
-    document.getElementById("pdf-zoom").textContent = pdf.document
+    document.getElementById("pdf-zoom").textContent = pdf.document || pdf.image
         ? `${Math.round(pdf.zoom * 100)}%` : "";
 
     for (const button of pdfControls) {
+        if (button.dataset.fit) button.setAttribute("aria-pressed", String(button.dataset.fit === pdf.fit));
         const page = pdf.page + Number(button.dataset.pageStep ?? 0);
         const zoom = pdf.zoom + Number(button.dataset.zoomStep ?? 0);
-        button.disabled = !pdf.document || pdf.rendering
-            || page < 1 || page > pdf.document.numPages || zoom < 0.5 || zoom > 3;
+        button.hidden = pdf.kind === "text" || (pdf.kind === "image" && button.hasAttribute("data-page-step"));
+        button.disabled = (!pdf.document && !pdf.image) || pdf.rendering
+            || page < 1 || page > (pdf.document?.numPages ?? 1) || zoom < 0.5 || zoom > 3;
     }
 }
 
 
 // Render one page at the selected zoom relative to the available width.
 async function renderPdfPage(pdf) {
+    if (pdf.image) return resizeImage(pdf);
+    previewActions.hidden = true;
     pdf.rendering = true;
     updatePdfControls(pdf);
     pdfStatus.textContent = "Rendering page…";
@@ -864,8 +1215,10 @@ async function renderPdfPage(pdf) {
             return;
         }
 
-        const baseWidth = page.getViewport({ scale: 1 }).width;
-        const fit = Math.min(1, Math.max(1, pdfPage.clientWidth) / baseWidth);
+        const base = page.getViewport({ scale: 1 });
+        const widthScale = Math.max(1, pdfPage.clientWidth - 1) / base.width;
+        const heightScale = Math.max(1, pdfPage.clientHeight - 1) / base.height;
+        const fit = pdf.fit === "page" ? Math.min(widthScale, heightScale) : widthScale;
         const viewport = page.getViewport({ scale: fit * pdf.zoom });
         const canvas = document.createElement("canvas");
         canvas.width = Math.ceil(viewport.width);
@@ -880,6 +1233,7 @@ async function renderPdfPage(pdf) {
     } catch {
         if (activePdf === pdf) {
             pdfStatus.textContent = "Could not render this page.";
+            showPreviewActions(pdf.file);
         }
     } finally {
         pdf.renderTask = null;
@@ -899,6 +1253,8 @@ function closePdf() {
     }
 
     activePdf = null;
+    previewActions.hidden = true;
+    previewActions.replaceChildren();
     pdf.download.abort();
     pdf.renderTask?.cancel();
     // A worker teardown failure should not prevent the library from reopening.
@@ -918,6 +1274,19 @@ function closePdf() {
 
 pdfClose.addEventListener("click", closePdf);
 
+// Refit on layout changes without overlapping PDF.js rendering tasks.
+let resizeTimer;
+const readerResize = new ResizeObserver(() => {
+    clearTimeout(resizeTimer);
+    const pdf = activePdf;
+    if (!pdf?.document && !pdf?.image) return;
+    // Wait for the viewport to settle after rotation or resizing.
+    resizeTimer = setTimeout(() => {
+        if (pdf === activePdf && !pdf.rendering) renderPdfPage(pdf);
+    }, 150);
+});
+readerResize.observe(pdfPage);
+
 for (const button of pdfControls) {
     // Change the selected page or zoom and render it.
     button.addEventListener("click", () => {
@@ -926,49 +1295,82 @@ for (const button of pdfControls) {
             return;
         }
         pdf.page += Number(button.dataset.pageStep ?? 0);
+        if (button.dataset.fit) {
+            pdf.fit = button.dataset.fit;
+            pdf.zoom = 1;
+        }
         pdf.zoom += Number(button.dataset.zoomStep ?? 0);
         renderPdfPage(pdf);
     });
 }
 
 
-// Download a private Drive file and open it in the embedded PDF.js viewer.
-async function openPdf(file, trigger) {
+const previewActions = document.getElementById("preview-actions");
+
+// Reuse the same permission-aware links on failed previews.
+function showPreviewActions(file) {
+    previewActions.replaceChildren();
+    renderFileActions(previewActions, file);
+    previewActions.hidden = false;
+}
+
+// Download a supported Drive document into the shared reader.
+async function openDocument(file, trigger) {
     const requestSession = session;
     if (!isSessionActive(requestSession) || !requestSession.canRead || activePdf) {
         return;
     }
 
-    const pdf = { session: requestSession, trigger, download: new AbortController(), page: 1, zoom: 1 };
+    const pdf = { session: requestSession, trigger, download: new AbortController(), page: 1, zoom: 1, fit: "page" };
+    pdf.kind = viewerKind(file);
+    if (!pdf.kind) return;
+    pdfClose.textContent = pdf.kind === "pdf" ? "Close PDF" : "Close";
     activePdf = pdf;
+    pdf.file = file;
     navigationRequest++;
     navigationController?.abort();
     driveError.textContent = "";
+    folderStatus.textContent = "";
     library.hidden = true;
     pdfViewer.hidden = false;
     document.getElementById("pdf-title").textContent = file.name;
-    pdfStatus.textContent = "Loading PDF…";
+    pdfStatus.textContent = "Loading document…";
     updatePdfControls(pdf);
     pdfClose.focus();
+    // Move the mobile navigation above the reading area while keeping it scrollable.
+    pdfViewer.closest("main").scrollIntoView({ block: "start" });
 
     try {
-        const pdfjs = await import(`${pdfDistribution}build/pdf.mjs`);
-        if (activePdf !== pdf) {
+        const limit = { text: 5000000, image: 40000000, pdf: 200000000 }[pdf.kind];
+        if (Number(file.size) > limit) {
+            pdfStatus.textContent = "File exceeds the " + limit / 1000000 + " MB preview limit.";
             return;
         }
-        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfDistribution}build/pdf.worker.mjs`;
-
         const data = await readDrive(
             `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
-            requestSession, "arrayBuffer", "Could not download the PDF", pdf.download.signal, pdfStatus
+            requestSession, "arrayBuffer", "Could not download the document", pdf.download.signal, pdfStatus
         );
         if (activePdf !== pdf) {
             return;
         }
         if (!data) {
-            pdfStatus.textContent = "PDF unavailable.";
+            pdfStatus.textContent = "Document unavailable.";
             return;
         }
+
+        if (data.byteLength > limit) {
+            pdfStatus.textContent = "File too large to preview.";
+            return;
+        }
+        if (pdf.kind !== "pdf") {
+            await renderPreview(pdf, file, data);
+            return;
+        }
+        const pdfjs = await import(`${pdfDistribution}build/pdf.mjs`);
+        if (activePdf !== pdf) {
+            return;
+        }
+        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfDistribution}build/pdf.worker.mjs`;
 
         pdf.loadingTask = pdfjs.getDocument({
             data,
@@ -985,7 +1387,23 @@ async function openPdf(file, trigger) {
     } catch (error) {
         if (activePdf === pdf) {
             pdfStatus.textContent = error instanceof DriveRateLimitError
-                ? error.message : "Could not open this PDF. Try closing and reopening it.";
+                ? error.message : pdf.kind === "image"
+                    ? "Unable to decode this image. Check the file format and image dimensions."
+                    : "Could not preview this document.";
         }
+    } finally {
+        if (activePdf === pdf && pdfStatus.textContent) showPreviewActions(file);
     }
+}
+
+
+// Reflect existing operation messages without replacing live regions or retry countdowns.
+const activityObserver = new MutationObserver(records => {
+    for (const record of records) {
+        const status = record.target.closest('[role="status"]');
+        if (status) status.setAttribute("data-loading", String(/…|\.\.\.$|^Setting up library \(/.test(status.textContent)));
+    }
+});
+for (const status of document.querySelectorAll('[role="status"]')) {
+    activityObserver.observe(status, { childList: true, subtree: true });
 }

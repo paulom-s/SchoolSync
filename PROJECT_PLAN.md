@@ -51,12 +51,17 @@ A personal school library for browsing, importing, organizing and searching cour
 - Plan lightweight search over labels, notes and links in the structural index and terms in the keyword index. Use the existing Drive files as the source, scoped to the connected library. Full PDF text extraction and content indexing are outside this scope.
 
 ### 5. Interface
-- Improve responsive layout, navigation, readability and mobile document import ergonomics.
-- Keep the interface simple and consistent, with clear loading, empty and error states. Manual import tools display stage-specific feedback; progress bars remain planned.
+- Use a sidebar on desktop and top navigation at 720px and below. The workspace selector uses live direct levels and excludes hidden and resource folders. Breadcrumbs navigate ancestors. Returning from imports preserves the folder and form state.
+- Render direct subject folders in a grid using the manifest discovery rules. Keep chapters, nested folders and files in the list. Use neutral folder icons with a distinct stack for .Ressources. Emoji overrides follow the folder ID, including after renames.
+- Keep the destination tree and selected paths side by side on desktop and stacked on narrow screens. PDF zoom is relative to the selected page or width fit and responds to viewport changes.
+- Store the disconnected system/light/dark preference under `schoolsync.theme`. Use native dialogs, collapsible recovery and maintenance sections, and labeled PDF controls. Escape closes the reader when no dialog or settings menu is open.
+- Reserve workspace navigation for future search and the import form for the future processing shortcut.
+- Keep the interface simple and consistent, with clear loading, empty and error states. Show operation indicators and indeterminate progress during preparation and verification. During uploads report confirmed originals divided by expected originals, including verified resumed files.
 
 ### 6. Individual Google Cloud configuration (future public distribution)
 - Individual configuration is implemented for closed testing. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
 - Start with an empty default configuration. First-run setup and Google Cloud settings allow entry, editing and reset of the OAuth client ID, Google Picker API key and Google Cloud project number.
+- Mask all three configuration fields when opening settings. Each visibility button affects only its own field. This is visual privacy only. Storage, validation and export use the original values.
 - Read-only mode requires only the OAuth client ID. Full access also requires the Picker API key and numeric Cloud project number. Validate formats before saving or loading the selected identifiers as JSON under `schoolsync.googleCloud` in localStorage. Configuration is specific to the browser profile and site origin. For full access, use all three values from the same Cloud project. Require the current configuration schema with an explicit access mode. Reject obsolete formats. Google validates the credentials, enabled APIs and account authorization during the live workflow.
 - Changing or resetting the configuration ends the local session and clears the remembered authorization preference. Reset removes the saved configuration. OAuth tokens remain in memory. The form accepts only the current mode and relevant configuration identifiers.
 - The in-site Setup help covers project creation, Drive API, Picker API for full access, OAuth consent and test users, the exact JavaScript origin `https://paulom-s.github.io`, and the optional local origin `http://localhost:8000`. Restrict the browser key to Google Picker API and website referrers including the site and `https://docs.google.com/*`. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample)
@@ -95,12 +100,36 @@ A personal school library for browsing, importing, organizing and searching cour
 - Cache subject and child folder IDs and names by authenticated account, root ID and level ID. Seed the cache from verified initialization folders. Rebuild invalid caches from Drive. Discover only direct child folders and offer manual refresh. Cache data has no role in Drive authorization.
 - Validate initialization, recovery, subject discovery and portability, authorization and imports on desktop and mobile.
 
+### 10. Workspace storage and planner
+
+Use these current UTF-8 JSON schemas. Each workspace is a visible direct level folder identified by its Drive ID. Templates show the initial values. Keep all keys, including explicit nulls. Reject unknown fields and unsupported versions. Maintain stable IDs when editing records.
+
+| Path | Fields and semantics |
+| --- | --- |
+| `__system/preferences.json` | `version: 2`, `theme` (system, light or dark), `defaultWorkspaceId` and `defaultImportWorkspaceId` (Drive folder ID or null). |
+| `<workspace>/__system/preferences.json` | `version: 1`, `icons` mapping Drive subject folder IDs to single emoji graphemes. Remove an override to restore its default. |
+| `<workspace>/__planner/timetable.json` | `version: 1`, `referenceMonday` (ISO date of a week A Monday or null until configured), `lessons` (array of recurring series). |
+| `<workspace>/__planner/tasks.json` | `version: 1`, `entries` (array of tasks, events and notes). |
+
+Keep instructions, indexes and the import queue global. Preferences contain no subject catalog. Resolve defaults against live levels and open the global library if the preferred year is unavailable. The import level is independent of the planner and defaults to the explicit import preference, then the active year, then a visible level. The confirmed ticket destination remains authoritative.
+
+Each lesson has `id` (unique stable UUID), `title` (nonempty string), `subjectId` (Drive folder ID or null), `day` (integer, Monday 0 through Sunday 6), `start` and `end` (24-hour HH:mm, start before end on the same day), `repeat` (weekly, A or B), `room` and `notes` (strings, empty when absent). A/B requires a reference. Weeks alternate in both directions. Edits affect the whole series. Overlapping times require confirmation. Local ICS export emits folded UTF-8 CRLF lines and bounded weekly recurrence groups in UTC. The selected browser zone or UTC determines wall times. Offset changes split groups. The export range is inclusive and capped at 3,660 days.
+
+ICS import reads local files up to 2 MB and 500 VEVENTs. Use uppercase properties with SUMMARY, DTSTART, DTEND and a weekly RRULE, INTERVAL 1 or 2, optional matching single BYDAY, WKST, COUNT or UNTIL. Use whole-minute same-day lessons in floating local time, the browser's exact TZID, or UTC. Reject incompatible zones and UTC series with changing local offsets. Alternating lessons require an existing A Monday. No exception dates, overrides, nested alarms or one-off entries. Preview flags skipped events, duplicates and overlaps. Confirmation adds selected series without calendar date bounds, preserving existing records.
+
+Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or note), `description` (string), `scheduled` and `deadline` (independent YYYY-MM-DD or null), `completed` (boolean, false except for completed tasks), `createdAt` and `updatedAt` (ISO UTC timestamps with milliseconds). Keep creation time unchanged. Only missed deadlines make open entries overdue.
+
+- Drive is authoritative. Load on connection and explicit refresh. Cache by verified permission ID, root, workspace ID for scoped records, resource, Drive file ID and version. Local-only appearance overrides are separate. Browser storage is private but unencrypted. Never export planner data in Cloud configuration.
+- Require both scopes, a unique live root, exact direct parents, name, MIME type, file identity, version, app authorization and edit capability. Recheck before writing. Require a strong Drive ETag and send If-Match. Refuse uncertain writes. Conflicts require refresh and manual reapplication. Validate cross-device behavior and ETag exposure in live Drive before release. Never retry mutations automatically.
+- Workspace setup uses the initialization helpers and an explicit Picker action. Setup adds missing preference and planner files and their required folders. Global instructions, indexes and import infrastructure are checked by name, MIME type and parent, with missing components reported separately. Import rules and the preserved registry remain optional until needed by imports. The version 2 structure manifest declares global and school-year components separately. The inventory performs one paginated, name-filtered listing per relevant parent. Duplicate names, wrong MIME types, invalid preference or planner JSON, and unsuccessful reads produce separate errors. Only a successful listing can establish that a component is missing among visible items. Scope changes reuse the global result and workspace JSON caches are keyed by file ID and version. Revalidate the selected year as a direct child before every scoped write. Creation needs an authorized parent with canAddChildren. Recheck after Picker or interruption. Web Locks coordinate setup in the same profile only. Do not run first setup concurrently on independent devices.
+- Reuse the live level listing. Load direct automatic children when selecting a subject or previewing its rule. Null subSubjects means not yet requested. Refresh subjects invalidates the catalog and reloads destination rules. Keep import authorization and mutation checks separate.
+- Preview PDFs up to 200 MB, text and Markdown up to 5 MB as plain text, PNG, JPEG, GIF (first frame) and WebP up to 40 MB and 40 million preview pixels. Large JPEG frame headers allow downsampling before canvas allocation. Offer authorized external links on preview failure. Use Drive browser links on approved Google origins for unsupported files, including native Docs, Sheets and Slides. Only show download when canDownload and a supported webContentLink are available.
+
 ### Implementation priorities
-1. Interface redesign and responsive ergonomics (section 5).
-2. Lightweight structural and keyword index search (section 4).
-3. AI import-processing shortcut (section 3).
-4. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
-5. Google Cloud setup guide, AI assistant skill and scheduled processing validation, and public release decision.
+1. Lightweight structural and keyword index search (section 4).
+2. AI import-processing shortcut (section 3).
+3. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
+4. Google Cloud setup guide, AI assistant skill and scheduled processing validation, and public release decision.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -142,7 +171,12 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] AI-assisted processing workflow and queue integration validated.
-- [ ] Interface design and ergonomics.
+- [x] Interface design and ergonomics.
+- [x] Text, Markdown and raster previews with permission-aware Google links.
+- [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
+- [x] Import workspace selection, confirmed-file progress and preview fallback actions.
+- [x] Local ICS export and reviewed weekly or biweekly ICS import.
+- [ ] Validate workspace setup, conditional writes and account isolation on real Drive.
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.

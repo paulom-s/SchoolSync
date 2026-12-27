@@ -19,7 +19,7 @@ async function loadLibraryManifest() {
             }
         );
         const manifest = await libraryManifestPromise;
-        if (manifest.version !== 1 || manifest.root !== "SchoolSync") {
+        if (manifest.version !== 2 || manifest.root !== "SchoolSync") {
             throw new Error("The SchoolSync library template has an unsupported format.");
         }
         return manifest;
@@ -73,6 +73,8 @@ function validateLibraryCache(cache, naming) {
             return false;
         }
         for (const subject of level.subjects) {
+            if (subject?.subSubjects === null && hasLibraryKeys(subject, ["id","name","subSubjects"])
+                && isLibraryId(subject.id) && validName(subject.name)) continue;
             if (!hasLibraryKeys(subject, ["id", "name", "subSubjects"]) || !validName(subject.name)
                 || !isLibraryId(subject.id) || !Array.isArray(subject.subSubjects) || !subject.subSubjects.every(
                 // Require a stable identity for every selectable automatic folder.
@@ -208,23 +210,37 @@ async function verifyCachedLibraryLevel(level, requestSession) {
 }
 
 
-// Collect one level's subjects and their immediate non-chapter children.
+// Collect one level's visible subjects without traversing their children.
 async function discoverLevelSubjects(level, requestSession, naming) {
     const subjects = await listLibraryFolders(level.id, requestSession, naming);
     if (!hasDistinctLibraryValues(subjects.map(({ name }) => name))) {
         throw new Error("Duplicate subject folder names were found. Resolve them in Drive and refresh subjects.");
     }
-    const catalog = [];
-    for (const subject of subjects) {
-        const children = await listLibraryFolders(subject.id, requestSession, naming);
-        if (!hasDistinctLibraryValues(children.map(({ name }) => name))) {
-            throw new Error("Duplicate sub-subject folder names were found. Resolve them in Drive and refresh subjects.");
-        }
-        catalog.push({ ...subject, subSubjects: children });
-    }
-    return catalog;
+    // Defer child reads until a subject is actually selected.
+    return subjects.map(subject => ({ ...subject, subSubjects: null }));
 }
 
+// Share one direct child lookup between the form and the rule preview.
+async function ensureSubjectChildren(subject, owner) {
+    if (subject.subSubjects !== null) return;
+    owner.childReads ??= new WeakMap();
+    let pending = owner.childReads.get(subject);
+    if (!pending) {
+        const { naming } = await loadLibraryManifest();
+        pending = owner.childReads.get(subject) ?? listLibraryFolders(subject.id, owner, naming);
+        owner.childReads.set(subject, pending);
+    }
+    try {
+        const children = await pending;
+        // Ambiguous destination names must be fixed in Drive.
+        if (!hasDistinctLibraryValues(children.map(child => child.name))) throw new Error("Duplicate destination names. Refresh subjects.");
+        if (!isSessionActive(owner)) return;
+        subject.subSubjects = children;
+        if (owner.libraryCatalog?.accountId) persistLibraryCache(owner.libraryCatalog);
+    } finally {
+        owner.childReads.delete(subject);
+    }
+}
 
 // Fill the import subject fields from the selected level's catalog.
 function renderLibrarySubjects(subjects) {
@@ -240,12 +256,24 @@ function renderLibrarySubjects(subjects) {
 
 
 // Load the selected catalog from verified local data or from Drive.
-async function updateLibraryCatalog(requestSession, refresh = false, seed = null) {
+async function updateLibraryCatalog(requestSession, refresh = false, seed = null, listing = null, preferred = importLevel.value) {
     if (!isSessionActive(requestSession) || !requestSession.rootFolderId || requestSession.catalogLoading) {
         return;
     }
     requestSession.catalogLoading = true;
-    const requestedLevel = importLevel.value;
+    const requestedLevel = preferred;
+    if (refresh) {
+        requestSession.libraryCatalog = null;
+        importLevel.replaceChildren();
+        levelLinks.replaceChildren();
+        if (requestSession.accountId) {
+            try {
+                localStorage.removeItem(libraryCacheKey(requestSession.accountId, requestSession.rootFolderId));
+            } catch {
+                // In-memory discovery remains authoritative for this session.
+            }
+        }
+    }
     importLevel.disabled = true;
     refreshSubjects.disabled = true;
     renderLibrarySubjects(null);
@@ -264,9 +292,20 @@ async function updateLibraryCatalog(requestSession, refresh = false, seed = null
                 cache = local;
             }
         }
-        const refreshLevels = !cache || refresh;
+        if (listing) await listing;
+        if (!isSessionActive(requestSession)) return;
+        // Reuse the live root listing and discard levels no longer in the library.
+        const live = listing && requestSession.rootFolders?.filter(
+            // Apply the same naming rules as automatic import discovery.
+            item => isLibraryId(item.id) && !item.name.startsWith(".") && isDiscoverableLibraryName(item.name, naming)
+        );
+        const refreshLevels = !cache || refresh || (live && !seed);
         if (refreshLevels) {
-            const folders = await listLibraryFolders(rootId, requestSession, naming);
+            const folders = live || (await listLibraryFolders(rootId, requestSession, naming)).filter(
+                // Resource folders may be destinations but cannot be school years.
+                item => !item.name.startsWith(".")
+            );
+            if (refresh) requestSession.rootFolders = folders;
             cache = {
                 version: 2, accountId, rootId,
                 selectedLevelId: cache?.selectedLevelId ?? null,
@@ -278,6 +317,7 @@ async function updateLibraryCatalog(requestSession, refresh = false, seed = null
             // Reuse the requested or previously selected level when it still exists.
             item => item.id === (requestedLevel || cache.selectedLevelId)
         ) ?? cache.levels[0];
+        requestSession.libraryCatalog = cache;
         if (level && level.subjects === null) {
             if (!refreshLevels) {
                 await verifyCachedLibraryLevel(level, requestSession);
@@ -289,6 +329,7 @@ async function updateLibraryCatalog(requestSession, refresh = false, seed = null
         }
         cache.selectedLevelId = level?.id ?? null;
         requestSession.libraryCatalog = cache;
+        renderLevelLinks();
         if (accountId) {
             persistLibraryCache(cache);
         }
@@ -307,14 +348,35 @@ async function updateLibraryCatalog(requestSession, refresh = false, seed = null
     } finally {
         if (isSessionActive(requestSession)) {
             requestSession.catalogLoading = false;
-            importLevel.disabled = !importLevel.options.length;
-            refreshSubjects.disabled = false;
+            importLevel.disabled = !importLevel.options.length || Boolean(requestSession.importSelectionBusy);
+            refreshSubjects.disabled = Boolean(requestSession.importSelectionBusy);
+            renderLevelLinks();
         }
     }
 }
 
-// Discover another level only when it has no cached subjects.
-importLevel.addEventListener("change", () => updateLibraryCatalog(session));
+// Discard stale options immediately, but retain the global destination rules.
+async function selectImportLevel(owner, id, refresh = false) {
+    if (!isSessionActive(owner) || owner.uploading || owner.catalogLoading || owner.importSelectionBusy) return;
+    const catalog = owner.libraryCatalog;
+    owner.importSelectionBusy = true;
+    updateDefaultButtons(owner);
+    // Invalidate only the new import level when changing the selection.
+    const level = catalog?.levels.find(item => item.id === id);
+    if (level && !refresh) level.subjects = null;
+    await Promise.all([updateLibraryCatalog(owner, refresh, null, null, id),
+        loadDestinationRules(owner).catch(
+            // The rule loader reports failures in the form.
+            () => {}
+        )]);
+    owner.importSelectionBusy = false;
+    if (isSessionActive(owner)) {
+        updateImportSubSubjects();
+        updateDefaultButtons(owner);
+    }
+}
 
-// Reload the levels and selected subjects from Drive.
-refreshSubjects.addEventListener("click", () => updateLibraryCatalog(session, true));
+// Change the import destination without switching planner data.
+importLevel.addEventListener("change", () => selectImportLevel(session, importLevel.value));
+// Reload the live root and discard the current catalog.
+refreshSubjects.addEventListener("click", () => selectImportLevel(session, importLevel.value, true));

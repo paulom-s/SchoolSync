@@ -6,7 +6,7 @@ const subjectRows = document.getElementById("library-subject-rows");
 const initializeSubmit = document.getElementById("library-init-submit");
 const initializeClose = document.getElementById("library-init-close");
 const initializationProgress = document.getElementById("library-init-progress");
-const initializationFields = "id,name,mimeType,parents,trashed,isAppAuthorized,capabilities(canAddChildren,canEdit),appProperties";
+const initializationFields = "version,id,name,mimeType,parents,trashed,isAppAuthorized,capabilities(canAddChildren,canEdit),appProperties";
 let initializationRunning = false;
 
 
@@ -139,7 +139,7 @@ function validateLibraryLayout(layout, naming, rootName) {
         // Catch case-only and Unicode composition duplicates.
         name => name.normalize("NFC").toLowerCase()
     ));
-    if (!validName(layout.name)) {
+    if (!validName(layout.name) || layout.name.startsWith(".")) {
         throw new Error("Enter a valid school level name. Reserved, hidden and chapter names are unavailable.");
     }
     for (const subject of layout.subjects) {
@@ -186,11 +186,13 @@ async function buildInitializationPlan(manifest, layout) {
         folders.push({ path, name, parent, depth, mimeType: folderMimeType });
         folderPaths.add(path);
     };
-    for (const path of manifest.folders) {
+    for (const path of manifest.global.folders) {
         addFolder(path);
     }
     addFolder(layout.name, true);
-    const files = [...manifest.files];
+    const files = [...manifest.global.files];
+    for (const folder of manifest.schoolYear.folders) addFolder(layout.name + "/" + folder);
+    for (const file of manifest.schoolYear.files) files.push({ ...file, path: layout.name + "/" + file.path });
     for (const subject of layout.subjects) {
         const subjectPath = `${layout.name}/${subject.name}`;
         addFolder(subjectPath, true);
@@ -290,44 +292,32 @@ async function findInitializationItem(parentId, name, requestSession, status = i
 }
 
 
-// Report missing or mismatched standard items in an existing library without changing it.
-async function reportExistingLibraryStructure(requestSession) {
-    try {
-        const manifest = await loadLibraryManifest();
-        const checked = new Map([["", requestSession.rootFolderId]]);
-        const required = [
-            ...manifest.folders.map(
-                // Every standard folder is required for a complete library.
-                path => ({ path, mimeType: folderMimeType })
-            ),
-            ...manifest.files
-        ];
-        for (const { path, mimeType, template } of required) {
-            if (!isSessionActive(requestSession)) {
-                return;
-            }
-            const parts = path.split("/");
-            const item = await findInitializationItem(checked.get(parts.slice(0, -1).join("/")),
-                parts.at(-1), requestSession, librarySetupStatus);
-            if (!isSessionActive(requestSession)) {
-                return;
-            }
-            if (!item && ["preserved_files.json", "import_config.json"].includes(template)) {
-                // Older libraries create optional import settings and the registry as needed.
-                continue;
-            }
-            if (!item || item.mimeType !== mimeType) {
-                throw new Error(`The existing SchoolSync library is incomplete or inconsistent at ${path}.`);
-            }
-            checked.set(path, item.id);
-        }
-    } catch (error) {
-        if (isSessionActive(requestSession)) {
-            librarySetupStatus.textContent = error.message;
-        }
-    }
+// Fetch only declared names, retaining duplicates for explicit validation.
+async function initializationInventory(owner, parent, names, status) {
+    if (!isLibraryId(parent)) throw new Error("Invalid component parent.");
+    const clauses = names.map(
+        // Names come from the static manifest or fixed workspace paths.
+        name => "name = '" + name + "'"
+    );
+    const items = await listDriveFiles(
+        `'${parent}' in parents and trashed = false and (${clauses.join(" or ")})`,
+        initializationFields, owner, undefined, status);
+    if (!items) throw new Error("Components inaccessible or Drive request failed.");
+    return items;
 }
 
+// Diagnose the result of a successful scoped listing.
+function inventoryComponent(items, parent, name, mimeType) {
+    const matches = items.filter(
+        // Keep wrong-type matches so they cannot be mistaken for missing items.
+        item => item.name === name
+    );
+    if (matches.length > 1) throw new Error("Duplicate component: " + name);
+    const item = matches[0];
+    if (item && (!isLibraryId(item.id) || item.mimeType !== mimeType || item.trashed !== false
+        || item.parents?.length !== 1 || item.parents[0] !== parent)) throw new Error("Invalid component: " + name);
+    return item ?? null;
+}
 
 // Reserve stable Drive IDs and save the complete recovery record before any creation.
 async function getInitializationJournal(plan, layout, requestSession, key) {

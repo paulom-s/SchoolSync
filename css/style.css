@@ -1,39 +1,521 @@
-.pdf-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
+:root {
+    color-scheme: light dark;
+    --paper: light-dark(#fffefa, #1d2229);
+    --rail: light-dark(#eaf1ee, #141b20);
+    --ink: light-dark(#202934, #eef2f5);
+    --muted: light-dark(#596778, #abb6c5);
+    --line: light-dark(#d5e0dc, #35424a);
+    --hover: light-dark(#edf1f4, #292f37);
+    --accent: light-dark(#176859, #85dbc3);
+    --tint: light-dark(#dff0eb, #193c36);
+    --danger: light-dark(#ac3630, #ff9990);
+    --desk: light-dark(#f5f7f2, #181d23);
+    --wash: light-dark(#e2eeea, #1a3031);
+    --folder: light-dark(#8294a4, #9eafbf);
+    --gutter: clamp(18px, 4vw, 68px);
+    accent-color: var(--accent);
+    font: 0.9rem/1.5 system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--desk);
 }
-
-#pdf-title {
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box }
+[hidden], p:empty, p:has(> span:empty + span:empty) { display: none !important }
+body {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    margin: 0;
     overflow-wrap: anywhere;
 }
-
-#import-management-controls {
-    border: 0;
-    margin: 0;
-    padding: 0;
+main { min-width: 0; min-height: 100dvh; background: linear-gradient(155deg, var(--wash), transparent 420px) }
+aside { background-image: linear-gradient(var(--wash), transparent 55%) }
+#file-list button, #folder-path button { background: transparent }
+#file-list button:hover, #folder-path button:hover { background: var(--paper) }
+#file-list .resources button::before, #subject-grid .resources span:empty::before {
+    background: var(--accent);
+    clip-path: polygon(0 22%,50% 0,100% 22%,50% 44%,0 22%,0 36%,50% 58%,100% 36%,100% 51%,50% 73%,0 51%,0 65%,50% 87%,100% 65%,100% 79%,50% 100%,0 79%);
 }
-
-#import-management-controls:disabled {
-    opacity: 0.65;
+h1, h2, h3, p, ul { margin: 0 }
+h1, h2, h3 { letter-spacing: -.025em; line-height: 1.3 }
+h2 { font-size: 1.45rem }
+h3 { font-size: 1.06rem }
+p { color: var(--muted); margin-block: 10px }
+ul { padding: 0; list-style: none }
+button, input, select, textarea, summary, ::file-selector-button {
+    font: inherit;
+    color: inherit;
+    max-width: 100%;
+    border-radius: 6px;
 }
-
-#drive-authorization-notice,
-#google-cloud-dialog {
-    max-width: min(32rem, 85vw);
+button, input, select, textarea, ::file-selector-button {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    min-height: 36px;
+    padding: 6px 11px;
 }
+button, summary, ::file-selector-button {
+    cursor: pointer;
+    font-weight: 550;
+    font-size: .94rem;
+    transition: background-color .14s, color .14s;
+}
+button:where(:enabled):hover, summary:hover, ::file-selector-button:hover { background: var(--hover) }
+:disabled { cursor: default; color: var(--muted) }
+button:disabled, input:disabled, select:disabled { opacity: .68 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+h2:focus { outline: none }
+svg { flex: none; width: 19px; height: 19px; vertical-align: middle }
+svg[viewBox="0 0 24 24"] {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+:is(button[type=submit], #google-sign-in, #setup-cloud, #continue-drive-authorization,
+    #initialize-library, #setup-import-access, #grant-drive-permissions, #grant-import-permissions) {
+    background: var(--accent);
+    color: var(--paper);
+    border-color: transparent;
+    padding-inline: 16px;
+}
+:is(button[type=submit], button[id]):enabled:hover:not(aside *, .location *, #pdf-close) {
+    filter: brightness(.92);
+}
+#google-revoke-access, #reset-google-cloud, [role=alert] { color: var(--danger) }
 
-#google-cloud-form input:not([hidden]) {
-    display: block;
-    box-sizing: border-box;
+/* Workspace navigation */
+aside {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    padding: 22px 13px 15px;
+    border-right: 1px solid var(--line);
+    background-color: var(--rail);
+    gap: 24px;
+    z-index: 1;
+}
+h1, aside button, aside summary, .preferences label, .location, .pdf-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+h1 { font-size: 1.24rem; padding-inline: 9px }
+h1 svg { width: 30px; height: 30px; color: #197664 }
+aside button, aside summary, .preferences label {
     width: 100%;
+    text-align: left;
+    padding: 9px 11px;
+    background: transparent;
+    border: 0;
+    min-height: 40px;
 }
-
-#pdf-page {
-    overflow: auto;
+aside summary { list-style: none }
+aside summary::-webkit-details-marker { display: none }
+aside summary::after { content: "⌃"; margin-left: auto }
+.preferences { margin-top: auto; position: relative; border-top: 1px solid var(--line); padding-top: 8px }
+.preferences label { padding-block: 0 }
+#theme { flex: 1; background: transparent; padding: 0; border: 0; font-size: .94rem }
+#theme option { background: var(--paper) }
+#settings div {
+    position: absolute;
+    bottom: 42px;
+    right: 0;
+    width: 205px;
+    padding: 5px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 5px 20px #0001;
 }
+#level-links { min-width: 0; padding: 3px }
+#level-links label { display: grid; width: 100%; gap: 5px; font-size: .85rem; color: var(--muted) }
+#workspace-select { width: 100%; color: var(--ink); min-width: 0; font-size: .96rem }
+#preview-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; padding: 15px; gap: 12px }
+#calendar-preview { width: min(94vw, 760px) }
+#calendar-rows { max-height: 52dvh; overflow: auto }
+#calendar-rows section { border-bottom: 1px solid var(--line); padding: 10px 4px }
+#calendar-rows label { display: block; margin-bottom: 6px }
+#upload-progress { display: block; width: 100%; height: 9px; margin-block: 12px }
+[role=status][data-loading=true]::before {
+    content: "";
+    display: inline-block;
+    width: .8em;
+    height: .8em;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    margin-right: 7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    [role=status][data-loading=true]::before { animation: waiting .8s linear infinite }
+    @keyframes waiting { to { transform: rotate(360deg) } }
+}
+aside button[aria-current="page"] {
+    background: var(--tint);
+    color: var(--accent);
+    font-weight: 650;
+}
+aside button:enabled:hover { background: var(--hover) }
+aside button[aria-current="page"]:hover { background: color-mix(in srgb, var(--accent) 10%, var(--tint)) }
+#welcome:has(#setup-cloud:not([hidden])) #google-sign-in { display: none }
 
-#pdf-page canvas {
+/* Connection and library */
+main:has(#welcome:not([hidden])) {
+    background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--tint) 48%, transparent), transparent 62%);
+}
+#welcome h2 { font-size: 1.65rem; letter-spacing: -.04em }
+.connection { background: var(--paper) }
+#subject-grid:not(:empty) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+}
+#subject-grid li {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 5px 0 0;
+    background: linear-gradient(115deg, var(--paper) 55%, color-mix(in srgb, var(--paper) 65%, var(--tint)));
+    box-shadow: 0 2px 3px #102f2610;
+    transition: border-color .15s;
+}
+#subject-grid li:hover, #subject-grid li:focus-within { border-color: var(--accent) }
+#subject-grid button { border: none; background: transparent }
+#subject-grid button:first-child {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    padding: 14px;
+    min-height: 65px;
+    align-self: stretch;
+    font-size: 1rem;
+    font-weight: 600;
+}
+#subject-grid button:last-child { padding: 4px 7px; color: var(--muted); letter-spacing: 1px }
+#subject-grid button:last-child:hover { background: var(--hover); color: var(--accent) }
+#subject-grid span { width: 29px; flex: none; font-size: 1.75rem; line-height: 1 }
+#subject-grid span:empty::before { content: ""; display: block }
+#icon-picker { width: min(92vw, 390px); padding: 20px }
+#emoji-options { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px }
+#emoji-options button { margin: 0; border: 0; padding: 3px; min-height: 40px; font-size: 1.35rem }
+
+.connection {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    border-bottom: 1px solid var(--line);
+    padding: 12px var(--gutter);
+    min-height: 54px;
+    font-size: .89rem;
+}
+.connection p { margin: 0 }
+.connection p:first-child { margin-right: auto }
+#welcome { width: min(90%, 360px); margin: clamp(32px, 13vh, 156px) auto 0; text-align: center }
+#welcome svg { width: min(230px, 75%); height: auto; margin-bottom: 18px }
+#welcome p { margin: 10px auto 22px }
+#welcome button { min-height: 42px }
+#library { padding: 30px var(--gutter) 60px; max-width: 1620px; margin: auto }
+.location { margin-bottom: 20px }
+#back-button { padding: 6px 8px }
+#back-button:disabled, .location:has(#folder-path:empty) { display: none }
+#folder-path { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0 }
+#folder-path button { border: none; padding: 5px; color: var(--muted) }
+#folder-path button::after { content: "/"; margin-left: 12px; color: var(--muted) }
+#file-list li, #file-list button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    font-size: 1rem;
+}
+#file-list li { border-bottom: 1px solid var(--line); color: var(--muted) }
+#file-list button, #file-list li:not(:has(button)) { padding: 13px 10px; min-height: 52px; border: none }
+#file-list button { color: var(--ink); font-weight: 500 }
+#file-list button::before, #file-list li:not(:has(button))::before {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 22px;
+    margin-inline: 3px;
+    background: var(--muted);
+    border-radius: 3px;
+    clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
+}
+#file-list .folder button::before, #subject-grid span:empty::before {
+    border-radius: 3px;
+    background: var(--folder);
+    width: 24px;
+    height: 19px;
+    margin: 0;
+    clip-path: polygon(0 0, 39% 0, 53% 18%, 100% 18%, 100% 100%, 0 100%);
+}
+#file-list .pdf button::before { background: #d76560 }
+#file-list button::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.2rem }
+#file-list .pdf button::after { content: "PDF"; font-size: .8rem }
+
+/* Forms, import tools and dialogs */
+dialog {
+    color: var(--ink);
+    background: var(--paper);
+    width: min(92vw, 560px);
+    max-width: none;
+    max-height: 90dvh;
+    padding: clamp(18px, 4vw, 30px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overscroll-behavior: contain;
+}
+dialog::backdrop { background: rgb(12 22 32 / .46) }
+body:has(dialog[open]) { overflow: hidden }
+dialog h2, #photo-import h2 { margin-bottom: 20px }
+dialog h3 { margin-top: 20px }
+dialog p, form p:not(:has(label)) { font-size: .93rem }
+dialog button, form button { margin: 5px 3px 4px 0 }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+legend, label { font-size: .94rem; font-weight: 550; color: var(--ink) }
+form label { display: block; margin: 12px 0 5px }
+form :is(input, select, textarea) {
     display: block;
+    width: 100%;
+    margin-top: 5px;
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 400;
 }
+input:is([type=checkbox],[type=radio]) {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    min-height: 0;
+    vertical-align: middle;
+    margin: 0 6px 0 0;
+}
+textarea { min-height: 82px; resize: vertical }
+input[type=file] { padding: 16px; border: 1px dashed var(--muted); background: var(--rail) }
+::file-selector-button { margin-right: 10px; color: var(--accent) }
+main details, #library-subject-rows fieldset, #unfinished-imports section, #google-cloud-export-warning {
+    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    padding-top: 10px;
+}
+main summary { color: var(--accent); padding: 8px 4px }
+main li { padding: 5px 0 }
+main li label { margin: 4px 0 }
+#google-cloud-dialog, #library-setup { width: min(94vw, 660px) }
+#subject-configuration { width: min(94vw, 900px) }
+.credential { position: relative; display: block }
+.credential input { padding-right: 46px }
+.credential button {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    padding: 0 10px;
+    margin: 0;
+    min-height: 0;
+    color: var(--muted);
+    border: 0;
+}
+.credential input[type=password] + button .slash { display: none }
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+.actions button { margin: 0 }
+#reset-google-cloud, #reset-icon { margin-right: auto }
+.destinations { display: flex; gap: 16px; margin-block: 14px }
+.destinations > div { flex: 1; min-width: 0 }
+#rule-browser { background: var(--rail); border-radius: 6px }
+#rule-browser li { position: relative; padding: 1px 0 }
+#rule-browser label { margin: 0 0 0 32px; padding: 7px 0; min-height: 36px }
+#rule-browser ul ul { padding-left: 14px; margin-left: 10px; border-left: 1px solid var(--line) }
+#rule-browser label:has(:checked) { color: var(--accent) }
+#rule-preview { max-height: 42dvh; overflow: auto; padding: 4px }
+#rule-preview p { margin: 4px 0; color: var(--ink); font-weight: 600 }
+#rule-preview li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border-bottom: 1px solid var(--line); align-items: center }
+#rule-preview small { grid-column: 1; color: var(--muted) }
+#rule-preview button { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding-inline: 8px; border: 0; color: var(--danger) }
+#rule-browser details { margin: 0; padding: 0; border: none }
+#rule-browser summary { position: absolute; top: 1px; left: 0; padding: 8px; width: 31px; min-height: 36px }
+#rule-browser, #preserved-file-list, #import-file-options { max-height: 42dvh; overflow: auto; padding: 4px }
+#library-subject-rows br { display: none }
+#photo-import { max-width: 840px; margin: auto }
+#photo-import p:has(#import-level) { display: flex; flex-wrap: wrap; align-items: center; gap: 5px }
+#photo-import label[for=import-level] { width: 100% }
+#import-level { flex: 1 1 180px; min-width: 0; margin: 0 }
+#import-read-only, [role=alert]:not(:empty), form [role=status]:not(:empty), #folder-status:not(:empty) {
+    padding: 10px 12px;
+    background: var(--rail);
+    border-left: 3px solid currentColor;
+    border-radius: 4px;
+}
+#import-read-only, form [role=status] { color: var(--accent) }
+#import-read-only p { margin: 0 0 4px }
+#import-formats, #import-limits { margin-block: 3px; font-size: .86rem }
+#submit-document-import { min-height: 41px; margin-bottom: 12px }
+
+/* Keep the toolbar outside the scrolling canvas. */
+body:has(#pdf-viewer:not([hidden])) main {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+#pdf-viewer {
+    position: relative;
+    min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    background: var(--rail);
+}
+.reader-bar, .pdf-controls { display: flex; align-items: center; gap: 6px }
+.reader-bar { padding: 7px 12px; background: var(--paper); border-bottom: 1px solid var(--line) }
+#pdf-title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+    margin-inline: 8px;
+}
+.pdf-controls { font-size: .9rem; font-variant-numeric: tabular-nums; justify-content: center; flex-wrap: wrap }
+.pdf-controls button { padding: 5px 8px; border-color: transparent }
+.pdf-controls [aria-pressed=true] { color: var(--accent); background: var(--tint) }
+#pdf-viewer [role=status] {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--paper);
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+#pdf-page { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges }
+#pdf-page canvas { display: block; margin: auto; background: white }
+@media (max-width: 1050px) {
+    .reader-bar { flex-wrap: wrap }
+    .pdf-controls { width: 100% }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog[open], #photo-import, #file-list, #pdf-viewer { animation: enter .15s ease-out }
+    @keyframes enter { from { opacity: .4; transform: translateY(3px) } }
+}
+@media (max-width: 900px) {
+    :root { --gutter: 20px }
+    body { grid-template-columns: 200px minmax(0, 1fr) }
+}
+@media (max-width: 720px) {
+    body { display: block }
+    aside {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 10px 12px;
+        gap: 6px;
+        height: auto;
+        border: none;
+    }
+    h1 { font-size: 1.05rem; padding: 0; gap: 6px }
+    h1 svg { width: 25px; height: 25px }
+    .preferences { grid-area: 1 / 2; display: flex; border: 0; padding: 0 }
+    .preferences label, aside summary { width: auto; padding: 6px; gap: 4px }
+    .preferences label svg, aside summary::after { display: none }
+    #settings div { top: 42px; bottom: auto }
+    aside nav { grid-column: 1 / -1; display: flex; min-width: 0 }
+    aside nav button { width: auto; min-height: 42px }
+    #level-links label { grid-template-columns: auto 1fr; align-items: center; gap: 12px }
+    #level-links:empty, #level-links::before, aside nav:has(#close-document-import:disabled) { display: none !important }
+    #library { padding-top: 20px }
+    #welcome { margin-top: 12vh }
+    .connection { min-height: 0; padding-block: 9px }
+    form button, dialog button, select, input { min-height: 42px }
+    #submit-document-import { width: 100% }
+    .destinations { display: block }
+    #rule-browser, #rule-preview { max-height: 27dvh }
+    #subject-grid:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap: 7px }
+    #subject-grid span { width: 25px }
+    #subject-grid button:first-child { padding: 10px 0 10px 9px; gap: 7px; font-size: .94rem }
+    #subject-grid button:last-child { padding-inline: 4px; min-height: 42px }
+    .reader-bar { padding: 5px }
+    .actions { gap: 6px }
+    .actions button { padding-inline: 8px }
+    .pdf-controls { gap: 3px }
+    .pdf-controls button { padding: 6px; min-height: 38px }
+    #rule-browser label { display: flex; align-items: flex-start; gap: 4px }
+    #rule-browser input { flex: none; margin-top: 2px }
+}
+
+#file-list .text button::before { background: var(--folder) }
+#file-list .image button::before { background: var(--accent) }
+#file-list .text button::after, #file-list .image button::after { font-size: .8rem; content: "Text" }
+#file-list .image button::after { content: "Image" }
+#pdf-page pre {
+    max-width: 84ch;
+    margin: auto;
+    padding: 24px;
+    background: var(--paper);
+    white-space: pre-wrap;
+    font: 1.05rem/1.65 ui-monospace, monospace;
+}
+
+/* Weekly planner and shared editing controls */
+.planner-heading, .planner-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.planner-heading { justify-content: space-between }
+.planner-tools { margin: 20px 0 }
+#add-entry { color: var(--paper); background: var(--accent) }
+#this-week, #delete-entry { margin-right: auto }
+#delete-entry { color: var(--danger) }
+#entry-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px }
+#entry-fields label:has(textarea) { grid-column: 1 / -1 }
+.timetable { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px }
+.timetable section { padding: 5px; background: var(--rail); border-radius: 6px }
+.timetable h3 { padding: 9px 5px; font-size: .95rem }
+.timetable .today h3 { color: var(--accent); background: var(--tint) }
+.timetable button { width: 100%; text-align: left; margin-top: 6px; padding: 10px 7px; border-left: 3px solid var(--accent) }
+.timetable button[aria-label] { border: 1px dashed var(--line); background: transparent; text-align: center }
+.timetable button > * { display: block }
+.timetable strong { margin-block: 4px }
+.timetable small { color: var(--muted); font-weight: 500 }
+@media (max-width: 1150px) {
+    .timetable { grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)) }
+}
+@media (max-width: 720px) {
+    aside nav { flex-wrap: wrap }
+    #level-links { flex-wrap: nowrap }
+    aside nav button { padding-inline: 8px }
+    #entry-fields { display: block }
+}
+.tasks > div { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding-block: 4px }
+.tasks button { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 1; text-align: left; background: transparent; border: 0 }
+.tasks button:hover { background: var(--paper) }
+.tasks button > span > * { display: block }
+.tasks button > span:first-child > span { white-space: pre-line; max-height: 3em; overflow: hidden; color: var(--muted); font-weight: 400 }
+.tasks button > span:last-child { flex: none; font-size: .9rem }
+.tasks button small { color: var(--accent) }
+.tasks strong { font-size: 1.05rem }
+.tasks .late { color: var(--danger) }
+@media (max-width: 720px) {
+    .tasks button { flex-direction: column; align-items: flex-start; gap: 4px }
+}
+#file-list .external-file { flex-wrap: wrap; font-size: .9rem }
+.external-file span { flex: 1 1 180px; color: var(--ink) }
+.external-file a { color: var(--accent); text-underline-offset: 3px }

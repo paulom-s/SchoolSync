@@ -18,191 +18,349 @@
     ">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SchoolSync</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=14b93df7">
     <script src="js/app.js" defer></script>
     <script src="js/photo-import.js" defer></script>
     <script src="js/library.js" defer></script>
     <script src="js/import-destinations.js" defer></script>
     <script src="js/library-init.js" defer></script>
+    <script src="js/workspace.js" defer></script>
+    <script src="js/planner.js" defer></script>
+    <script src="js/calendar-import.js" defer></script>
     <script src="js/unfinished-imports.js" defer></script>
     <script src="js/preserved-maintenance.js" defer></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-<h1>SchoolSync</h1>
-    <button id="google-sign-in" type="button" disabled>Sign in with Google</button>
-    <button id="google-cloud-settings" type="button" disabled>Google Cloud settings</button>
-    <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
-    <button id="grant-drive-permissions" type="button" hidden>Grant missing permissions</button>
-    <button id="setup-import-access" type="button" hidden>Authorize import access</button>
-    <dialog id="google-cloud-dialog" aria-labelledby="google-cloud-title">
-        <h2 id="google-cloud-title">Google Cloud settings</h2>
-        <p>Changing or resetting settings ends the current SchoolSync session. SchoolSync checks the field formats. Google verifies the credentials during sign-in and Picker authorization.</p>
-        <details>
-            <summary>Setup help</summary>
-            <ol>
-                <li>Enable Google Drive API. Enable Google Picker API for full access.</li>
-                <li>Configure the OAuth consent screen. For an external app in testing, add your Google account as a test user. Add <code>drive.readonly</code> and, for full access, <code>drive.file</code>.</li>
-                <li>Create a Web application OAuth client. Add <code>https://paulom-s.github.io</code> under Authorized JavaScript origins. For local development, also add <code>http://localhost:8000</code>.</li>
-                <li>For full access, create a browser API key restricted to Google Picker API. Under Website restrictions, allow <code>https://paulom-s.github.io/*</code> and <code>https://docs.google.com/*</code>. Add <code>http://localhost:8000/*</code> if needed.</li>
-                <li>For full access, use the numeric project number from the same project as the client ID and key.</li>
-            </ol>
-        </details>
-        <form id="google-cloud-form" method="dialog" autocomplete="off">
-            <p><label>Access mode
-                <select id="google-cloud-mode" aria-describedby="google-cloud-mode-help">
-                    <option value="read-only">Read-only</option>
-                    <option value="full">Full access</option>
-                </select>
-            </label></p>
-            <p id="google-cloud-mode-help">Read-only requires the OAuth client ID. Full access also requires the Picker API key and numeric project number to enable imports.</p>
-            <p><label>OAuth client ID <input id="google-cloud-client-id" type="text" spellcheck="false" required></label></p>
-            <fieldset id="google-cloud-picker-fields" aria-label="Full access settings" hidden disabled>
-                <p><label>Picker API key <input id="google-cloud-api-key" type="text" spellcheck="false" required></label></p>
-                <p><label>Google Cloud project number <input id="google-cloud-project-number" type="text" inputmode="numeric" required></label></p>
-            </fieldset>
-            <p id="google-cloud-export-warning">Exports contain the saved settings and may include your Picker API key. Keep the file private and do not publish it.</p>
-            <input id="google-cloud-file" type="file" accept=".json,application/json" hidden>
-            <button id="import-google-cloud" type="button">Import configuration</button>
-            <button id="export-google-cloud" type="button" aria-describedby="google-cloud-export-warning" disabled>Export configuration</button>
-            <p id="google-cloud-error" role="alert"></p>
-            <button type="submit">Save settings</button>
-            <button id="reset-google-cloud" type="button">Reset settings</button>
-            <button id="close-google-cloud" type="button">Cancel</button>
-        </form>
-    </dialog>
-    <dialog id="drive-authorization-notice" aria-labelledby="drive-authorization-title">
-        <h2 id="drive-authorization-title">Before connecting to Google Drive</h2>
-        <h3>Permissions</h3>
-        <p>SchoolSync can read your entire Google Drive. <span id="drive-write-notice">Google grants write access to files and folders you explicitly authorize or SchoolSync creates, subject to your Drive permissions. Authorizing a folder does not authorize its existing contents.</span></p>
-        <p>SchoolSync checks that import changes stay inside the validated SchoolSync/__imports hierarchy. It can move items to the trash, but it never permanently deletes files or empties the Drive trash.</p>
-        <h3>Google verification</h3>
-        <p>SchoolSync is in closed testing and has not completed Google's OAuth verification. The “Google hasn't verified this app” warning is expected. Google may offer “Back to safety” and “Continue” options.</p>
-        <h3>Security &amp; risks</h3>
-        <p>SchoolSync uses security measures to reduce the risks of unauthorized access, accidental changes and data loss. These protections cannot guarantee complete safety. Keep backups and continue only if you accept the risks.</p>
-        <button id="cancel-drive-authorization" type="button" autofocus>Cancel</button>
-        <button id="continue-drive-authorization" type="button">Continue</button>
-    </dialog>
-    <p role="status"><span id="auth-status">Not connected</span><span></span></p>
-    <p role="status"><span id="import-access-status"></span><span></span></p>
-    <p id="drive-error" role="alert"></p>
-    <button id="initialize-library" type="button" hidden>Initialize SchoolSync</button>
-    <p id="library-setup-status" role="status"></p>
-    <dialog id="subject-configuration" aria-labelledby="subject-configuration-title">
-        <h2 id="subject-configuration-title">Configure subjects</h2>
-        <form id="subject-configuration-form" method="dialog">
-            <label>Subject <select id="rule-subject"></select></label>
-            <fieldset id="rule-edit">
-                <label>Destination mode <select id="rule-mode">
-                    <option value="automatic">Automatic detection</option>
-                    <option value="fixed">Always use the same folder</option>
-                    <option value="choices">Choose between specific folders</option>
-                </select></label>
-                <p id="rule-mode-help"></p>
-                <div id="rule-browser" hidden></div>
-                <div id="rule-preview" aria-live="polite"></div>
-                <button type="submit">Save subject rule</button>
-            </fieldset>
-            <p id="rule-status" role="status"></p>
-            <button type="button" id="rule-close">Close</button>
-        </form>
-    </dialog>
-    <dialog id="library-setup" aria-labelledby="library-setup-title">
-        <h2 id="library-setup-title">Initialize SchoolSync</h2>
-        <form id="library-setup-form" method="dialog">
-            <fieldset id="library-layout">
-                <label>School level <input id="library-level-name" required></label>
-                <div id="library-subject-rows"></div>
-                <button id="library-add-subject" type="button">Add subject</button>
-            </fieldset>
-            <p id="library-init-progress" role="status"></p>
-            <button id="library-init-submit" type="submit">Create library</button>
-            <button id="library-init-close" type="button">Close</button>
-        </form>
-    </dialog>
-    <div id="library">
-        <div id="document-browser">
-            <button id="open-document-import" type="button" hidden>Manage imports</button>
-            <button id="back-button" disabled>Back</button>
-            <p id="folder-path" aria-live="polite"></p>
-            <ul id="file-list"></ul>
+    <aside>
+        <h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M6 9Q11 8 15 11V24Q11 21 6 22ZM17 11Q21 8 26 9V22Q21 21 17 24Z" fill="white"/></svg>SchoolSync</h1>
+        <nav aria-label="Workspace">
+            <button id="close-document-import" aria-current="page" type="button" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 14"/></svg>Library</button>
+            <button id="open-document-import" type="button" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Manage imports</button>
+            <button id="nav-timetable" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>Timetable</button>
+            <button id="nav-tasks" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12l3 3 7-7"/></svg>Tasks</button>
+        </nav>
+        <nav id="level-links" aria-label="Workspace selector"></nav>
+        <div class="preferences">
+            <label><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg><select id="theme" aria-label="Theme">
+                <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+            </select></label>
+            <details id="settings">
+                <summary><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings</summary>
+                <div>
+                <button id="workspace-default" hidden>Set default workspace</button>
+                <button id="reload-workspace" hidden>Refresh workspace</button>
+                <button id="google-cloud-settings" type="button" disabled>Google Cloud settings</button>
+                <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
+                </div>
+            </details>
         </div>
-        <form id="photo-import" hidden>
-            <h2>Manage imports</h2>
-            <button id="close-document-import" type="button">Back to documents</button>
-            <div id="import-read-only" hidden>
-                <p id="import-missing-permissions">Write permission is missing. Grant it to upload documents or manage existing imports.</p>
-                <p id="import-configured-read-only" hidden>Read-only mode is selected. Choose Full access in Google Cloud settings to use imports.</p>
-                <button id="grant-import-permissions" type="button">Grant missing permissions</button>
+    </aside>
+    <main>
+        <header>
+            <div class="connection">
+                <p role="status"><span id="auth-status">Not connected</span><span></span></p>
+                <p role="status"><span id="import-access-status"></span><span></span></p>
+                <p role="status"><span id="sync-status"></span><span></span></p>
+                <button id="setup-workspace" hidden>Set up workspace</button>
+                <p id="drive-error" role="alert"></p>
+                <button id="initialize-library" type="button" hidden>Initialize SchoolSync</button>
+                <p role="status"><span id="library-setup-status"></span><span></span></p>
+                <button id="grant-drive-permissions" type="button" hidden>Grant missing permissions</button>
+                <button id="setup-import-access" type="button" hidden>Authorize import access</button>
             </div>
-            <p id="library-subject-status" role="status"></p>
-            <p><label for="import-level">School level</label>
-                <select id="import-level" disabled></select>
-                <button id="refresh-library-subjects" type="button" disabled>Refresh subjects</button>
-                <button id="configure-subjects" type="button">Configure subjects</button></p>
-            <p id="destination-status" role="status"></p>
-            <fieldset id="import-management-controls" aria-label="Import controls">
-                <label>Unfinished import time range
-                    <select id="unfinished-import-range">
-                        <option value="1">Last hour</option>
-                        <option value="24">Last 24 hours</option>
-                        <option value="168">Last 7 days</option>
-                        <option value="" selected>Ever</option>
+            <div id="welcome">
+                <svg width="230" height="138" viewBox="0 0 230 138" aria-hidden="true">
+                    <circle cx="115" cy="72" r="63" fill="var(--tint)"/>
+                    <g stroke="var(--accent)" fill="none" stroke-width="1.6" stroke-linecap="round">
+                        <path d="M22 116h186M36 58v10m-5-5h10m135-40v12m-6-6h12"/>
+                        <path d="M55 49Q84-5 143 37T205 63" stroke-dasharray="2 6"/>
+                    </g>
+                    <g transform="rotate(-8 105 85)">
+                        <rect x="64" y="31" width="72" height="80" rx="4" fill="#278572"/>
+                        <path fill="#156554" d="M72 31h5v80h-5z"/>
+                        <path fill="#f3f0dc" d="M87 46h37v18H87z"/>
+                        <path stroke="#658b82" d="M92 52h26m-26 5h16"/>
+                    </g>
+                    <path fill="#dca653" d="M146 98l13-55 8 2-13 55-6 7z"/>
+                    <path fill="#5882bb" d="M44 94h132q15 11 0 22H44z"/>
+                    <path fill="#f6f1dc" d="M44 98h130q9 7 0 14H44z"/>
+                    <path fill="#d88a64" d="M89 106h11v18l-6-4-5 4z"/>
+                    <path fill="#619f8b" d="M122 94q-15-9 0-19h62v19z"/>
+                    <path fill="#fff9e8" d="M124 90q-10-6 0-11h60v11z"/>
+                </svg>
+                <h2>Your school library</h2>
+                <p>Connect Google Drive to browse courses, read PDFs and manage imports.</p>
+                <button id="google-sign-in" type="button" disabled>Sign in with Google</button>
+                <button id="setup-cloud" type="button">Set up Google Cloud</button>
+            </div>
+        </header>
+        <dialog id="google-cloud-dialog" aria-labelledby="google-cloud-title">
+            <h2 id="google-cloud-title">Google Cloud settings</h2>
+            <p>Changing or resetting settings ends the current SchoolSync session. SchoolSync checks the field formats. Google verifies the credentials during sign-in and Picker authorization.</p>
+            <details>
+                <summary>Setup help</summary>
+                <ol>
+                    <li>Enable Google Drive API. Enable Google Picker API for full access.</li>
+                    <li>Configure the OAuth consent screen. For an external app in testing, add your Google account as a test user. Add <code>drive.readonly</code> and, for full access, <code>drive.file</code>.</li>
+                    <li>Create a Web application OAuth client. Add <code>https://paulom-s.github.io</code> under Authorized JavaScript origins. For local development, also add <code>http://localhost:8000</code>.</li>
+                    <li>For full access, create a browser API key restricted to Google Picker API. Under Website restrictions, allow <code>https://paulom-s.github.io/*</code> and <code>https://docs.google.com/*</code>. Add <code>http://localhost:8000/*</code> if needed.</li>
+                    <li>For full access, use the numeric project number from the same project as the client ID and key.</li>
+                </ol>
+            </details>
+            <form id="google-cloud-form" method="dialog" autocomplete="off">
+                <p><label>Access mode
+                    <select id="google-cloud-mode" aria-describedby="google-cloud-mode-help">
+                        <option value="read-only">Read-only</option>
+                        <option value="full">Full access</option>
                     </select>
-                </label>
-                <button id="check-unfinished-imports" type="button">Check unfinished imports</button>
-                <p role="status"><span id="unfinished-import-summary"></span><span></span></p>
-                <div id="unfinished-imports"></div>
-                <button id="check-preserved-files" type="button">Check preserved files</button>
-                <p role="status"><span id="preserved-summary"></span><span></span></p>
-                <fieldset id="preserved-maintenance" hidden>
-                    <legend>Preserved files</legend>
-                    <label>Filename <input id="preserved-search" type="search"></label>
-                    <label>Destination <select id="preserved-destination"></select></label>
-                    <button id="select-visible-preserved" type="button">Select visible</button>
-                    <button id="check-selected-preserved" type="button">Check selected</button>
-                    <button id="check-all-preserved" type="button">Check all</button>
-                    <ul id="preserved-file-list"></ul>
+                </label></p>
+                <p id="google-cloud-mode-help">Read-only requires the OAuth client ID. Full access also requires the Picker API key and numeric project number to enable imports.</p>
+                <p><label for="google-cloud-client-id">OAuth client ID</label>
+                        <span class="credential"><input id="google-cloud-client-id" type="password" autocomplete="off" spellcheck="false" required>
+                            <button type="button" aria-controls="google-cloud-client-id" aria-label="Show OAuth client ID">
+                                <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+                            </button>
+                        </span></p>
+                <fieldset id="google-cloud-picker-fields" aria-label="Full access settings" hidden disabled>
+                    <p><label for="google-cloud-api-key">Picker API key</label>
+                        <span class="credential"><input id="google-cloud-api-key" type="password" autocomplete="off" spellcheck="false" required>
+                            <button type="button" aria-controls="google-cloud-api-key" aria-label="Show Picker API key">
+                                <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+                            </button>
+                        </span></p>
+                    <p><label for="google-cloud-project-number">Google Cloud project number</label>
+                        <span class="credential"><input id="google-cloud-project-number" type="password" autocomplete="off" inputmode="numeric" required>
+                            <button type="button" aria-controls="google-cloud-project-number" aria-label="Show Google Cloud project number">
+                                <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+                            </button>
+                        </span></p>
                 </fieldset>
-                <fieldset id="photo-import-fields">
-                    <p><label for="import-documents">Files</label>
-                        <input id="import-documents" name="documents" type="file" aria-describedby="import-formats import-limits" multiple required></p>
-                    <ul id="import-file-options" hidden></ul>
-                    <p id="import-formats">Images, PDF, TXT, MD, RTF, DOC, DOCX, ODT, PPT, PPTX, ODP, XLS, XLSX, ODS and CSV.</p>
-                    <p id="import-limits">Maximum 200 MB per file and 500 MB per batch. Files are uploaded unchanged.</p>
-                    <p><label for="import-subject">Subject</label>
-                        <select id="import-subject" name="subjectSelection" required>
-                            <option value="">Select a subject</option>
-                        </select></p>
-                    <p id="custom-destination-field" hidden><label>Destination
-                        <select id="custom-destination" name="customDestination" disabled></select></label></p>
-                    <p id="import-subject-detail" hidden>
-                        <label for="import-sub-subject">Destination folder</label>
-                        <select id="import-sub-subject" name="automaticDestination" disabled>
-                            <option value="">Select a folder</option>
-                        </select>
-                    </p>
-                    <p><label for="import-comments">Comments (optional)</label>
-                        <textarea id="import-comments" name="comments"></textarea></p>
-                    <button id="submit-document-import" type="submit" disabled>Upload documents</button>
+                <p id="google-cloud-export-warning">Exports contain the saved settings and may include your Picker API key. Keep the file private and do not publish it.</p>
+                <input id="google-cloud-file" type="file" accept=".json,application/json" hidden>
+                <button id="import-google-cloud" type="button">Import configuration</button>
+                <button id="export-google-cloud" type="button" aria-describedby="google-cloud-export-warning" disabled>Export configuration</button>
+                <p id="google-cloud-error" role="alert"></p>
+                <div class="actions">
+                    <button id="reset-google-cloud" type="button">Reset settings</button>
+                    <button id="close-google-cloud" type="button">Cancel</button>
+                    <button type="submit">Save settings</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="drive-authorization-notice" aria-labelledby="drive-authorization-title">
+            <h2 id="drive-authorization-title">Before connecting to Google Drive</h2>
+            <h3>Permissions</h3>
+            <p>SchoolSync can read your entire Google Drive. <span id="drive-write-notice">Google grants write access to files and folders you explicitly authorize or SchoolSync creates, subject to your Drive permissions. Authorizing a folder does not authorize its existing contents.</span></p>
+            <p>SchoolSync checks that import changes stay inside the validated SchoolSync/__imports hierarchy. It can move items to the trash, but it never permanently deletes files or empties the Drive trash.</p>
+            <h3>Google verification</h3>
+            <p>SchoolSync is in closed testing and has not completed Google's OAuth verification. The “Google hasn't verified this app” warning is expected. Google may offer “Back to safety” and “Continue” options.</p>
+            <h3>Security &amp; risks</h3>
+            <p>SchoolSync uses security measures to reduce the risks of unauthorized access, accidental changes and data loss. These protections cannot guarantee complete safety. Keep backups and continue only if you accept the risks.</p>
+            <div class="actions">
+                <button id="cancel-drive-authorization" type="button" autofocus>Cancel</button>
+                <button id="continue-drive-authorization" type="button">Continue</button>
+            </div>
+        </dialog>
+        <dialog id="subject-configuration" aria-labelledby="subject-configuration-title">
+            <h2 id="subject-configuration-title">Configure subjects</h2>
+            <form id="subject-configuration-form" method="dialog">
+                <label>Subject <select id="rule-subject"></select></label>
+                <fieldset id="rule-edit">
+                    <label>Destination mode <select id="rule-mode">
+                        <option value="automatic">Automatic detection</option>
+                        <option value="fixed">Always use the same folder</option>
+                        <option value="choices">Choose between specific folders</option>
+                    </select></label>
+                    <p id="rule-mode-help"></p>
+                    <div class="destinations">
+                        <div id="rule-browser" hidden></div>
+                        <div id="rule-preview" aria-live="polite"></div>
+                    </div>
                 </fieldset>
-            </fieldset>
-            <p role="status"><span id="photo-import-status"></span><span></span></p>
-        </form>
-    </div>
-    <section id="pdf-viewer" aria-labelledby="pdf-title" hidden>
-        <button id="pdf-close" type="button">Close PDF</button>
-        <h2 id="pdf-title"></h2>
-        <div class="pdf-controls">
-            <button type="button" data-page-step="-1" disabled>Previous page</button>
-            <span id="pdf-page-count" aria-live="polite"></span>
-            <button type="button" data-page-step="1" disabled>Next page</button>
-            <button type="button" data-zoom-step="-0.25" disabled>Zoom out</button>
-            <span id="pdf-zoom" aria-live="polite"></span>
-            <button type="button" data-zoom-step="0.25" disabled>Zoom in</button>
+                <p role="status"><span id="rule-status"></span><span></span></p>
+                <div class="actions">
+                    <button type="button" id="rule-close">Close</button>
+                    <button id="rule-save" type="submit" disabled>Save subject rule</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="library-setup" aria-labelledby="library-setup-title">
+            <h2 id="library-setup-title">Initialize SchoolSync</h2>
+            <form id="library-setup-form" method="dialog">
+                <fieldset id="library-layout">
+                    <label>School level <input id="library-level-name" required></label>
+                    <div id="library-subject-rows"></div>
+                    <button id="library-add-subject" type="button">Add subject</button>
+                </fieldset>
+                <p role="status"><span id="library-init-progress"></span><span></span></p>
+                <div class="actions">
+                    <button id="library-init-close" type="button">Close</button>
+                    <button id="library-init-submit" type="submit">Create library</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="icon-picker" aria-labelledby="icon-title">
+            <h2 id="icon-title">Subject icon</h2>
+            <form method="dialog">
+                <div id="emoji-options"></div>
+                <label for="custom-icon">Or enter an emoji</label>
+                <input id="custom-icon" autocomplete="off" maxlength="32">
+                <p id="icon-error" role="alert"></p>
+                <div class="actions">
+                    <button type="button" id="reset-icon">Use default</button>
+                    <button type="button" id="cancel-icon">Cancel</button>
+                    <button type="submit">Apply</button>
+                </div>
+            </form>
+        </dialog>
+        <div id="library">
+            <div id="document-browser">
+                <div class="location">
+                    <button id="back-button" aria-label="Parent folder" title="Parent folder" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+                    <nav id="folder-path" aria-label="Folder path" aria-live="polite"></nav>
+                </div>
+                <p id="folder-status" role="status"></p>
+                <ul id="subject-grid" aria-label="Subjects"></ul>
+                <ul id="file-list"></ul>
+            </div>
+            <section id="planner" hidden>
+                <div class="planner-heading">
+                    <h2 tabindex="-1" id="planner-title"></h2>
+                    <button id="add-entry"></button>
+                </div>
+                <p id="planner-status" role="status"></p>
+                <div id="week-tools" class="planner-tools">
+                    <button id="previous-week" aria-label="Previous week">‹</button>
+                    <strong id="week-label"></strong>
+                    <button id="next-week" aria-label="Next week">›</button>
+                    <button id="this-week">Today</button>
+                    <button id="week-reference">Set week A</button>
+                    <button id="import-week">Import ICS</button>
+                    <input type="file" id="calendar-file" accept=".ics,text/calendar" hidden>
+                    <button id="export-week">Export ICS</button>
+                </div>
+                <div id="task-tools" class="planner-tools" hidden>
+                    <label>Show <select id="task-filter">
+                        <option value="all">All entries</option>
+                        <option value="upcoming">Upcoming</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="completed">Completed</option>
+                        <option value="undated">Undated</option>
+                    </select></label>
+                </div>
+                <div id="planner-items"></div>
+            </section>
+            <dialog id="calendar-preview" aria-labelledby="calendar-title">
+                <h2 id="calendar-title">Import lessons</h2>
+                <p>Review recurring lessons in your local time zone. Selected lessons repeat without a date range. Existing lessons stay unchanged.</p>
+                <div id="calendar-rows"></div>
+                <p id="calendar-message" role="status"></p>
+                <div class="actions">
+                    <button id="calendar-close">Cancel</button>
+                    <button id="calendar-apply">Add selected lessons</button>
+                </div>
+            </dialog>
+            <dialog id="entry-editor" aria-labelledby="entry-title">
+                <h2 id="entry-title"></h2>
+                <form id="entry-form" method="dialog">
+                    <fieldset id="entry-fields"></fieldset>
+                    <p role="alert" id="entry-error"></p>
+                    <div class="actions">
+                        <button type="button" id="delete-entry">Remove</button>
+                        <button type="button" id="cancel-entry">Cancel</button>
+                        <button type="submit" id="save-entry">Save</button>
+                    </div>
+                </form>
+            </dialog>
+            <form id="photo-import" hidden>
+                <h2 tabindex="-1">Manage imports</h2>
+
+                <div id="import-read-only" hidden>
+                    <p id="import-missing-permissions">Write permission is missing. Grant it to upload documents or manage existing imports.</p>
+                    <p id="import-configured-read-only" hidden>Read-only mode is selected. Choose Full access in Google Cloud settings to use imports.</p>
+                    <button id="grant-import-permissions" type="button">Grant missing permissions</button>
+                </div>
+                <p role="status"><span id="library-subject-status"></span><span></span></p>
+                <p><label for="import-level">Import workspace</label>
+                    <select id="import-level" disabled></select>
+                    <button type="button" id="import-default">Remember for imports</button>
+                    <button id="refresh-library-subjects" type="button" disabled>Refresh subjects</button>
+                    <button id="configure-subjects" type="button">Configure subjects</button></p>
+                <p role="status"><span id="destination-status"></span><span></span></p>
+                <fieldset id="import-management-controls" aria-label="Import controls">
+                    <fieldset id="photo-import-fields">
+                        <p><label for="import-subject">Subject</label>
+                            <select id="import-subject" name="subjectSelection" required>
+                                <option value="">Select a subject</option>
+                            </select></p>
+                        <p id="custom-destination-field" hidden><label>Destination
+                            <select id="custom-destination" name="customDestination" disabled></select></label></p>
+                        <p id="import-subject-detail" hidden>
+                            <label for="import-sub-subject">Destination folder</label>
+                            <select id="import-sub-subject" name="automaticDestination" disabled>
+                                <option value="">Select a folder</option>
+                            </select>
+                        </p>
+                        <p><label for="import-documents">Files</label>
+                            <input id="import-documents" name="documents" type="file" aria-describedby="import-formats import-limits" multiple required></p>
+                        <ul id="import-file-options" hidden></ul>
+                        <p id="import-formats">Images, PDF, TXT, MD, RTF, DOC, DOCX, ODT, PPT, PPTX, ODP, XLS, XLSX, ODS and CSV.</p>
+                        <p id="import-limits">Maximum 200 MB per file and 500 MB per batch. Files are uploaded unchanged.</p>
+                        <p><label for="import-comments">Comments (optional)</label>
+                            <textarea id="import-comments" name="comments"></textarea></p>
+                        <button id="submit-document-import" type="submit" disabled>Upload documents</button>
+                    </fieldset>
+                    <progress id="upload-progress" aria-label="Confirmed files" hidden></progress>
+                    <p role="status"><span id="photo-import-status"></span><span></span></p>
+                    <details><summary>Unfinished imports</summary>
+                        <label>Unfinished import time range
+                            <select id="unfinished-import-range">
+                                <option value="1">Last hour</option>
+                                <option value="24">Last 24 hours</option>
+                                <option value="168">Last 7 days</option>
+                                <option value="" selected>Ever</option>
+                            </select>
+                        </label>
+                        <button id="check-unfinished-imports" type="button">Check unfinished imports</button>
+                        <p role="status"><span id="unfinished-import-summary"></span><span></span></p>
+                        <div id="unfinished-imports"></div>
+                    </details>
+                    <details><summary>Preserved files</summary>
+                        <button id="check-preserved-files" type="button">Check preserved files</button>
+                        <p role="status"><span id="preserved-summary"></span><span></span></p>
+                        <fieldset id="preserved-maintenance" hidden>
+                            <legend>Preserved files</legend>
+                            <label>Filename <input id="preserved-search" type="search"></label>
+                            <label>Destination <select id="preserved-destination"></select></label>
+                            <button id="select-visible-preserved" type="button">Select visible</button>
+                            <button id="check-selected-preserved" type="button">Check selected</button>
+                            <button id="check-all-preserved" type="button">Check all</button>
+                            <ul id="preserved-file-list"></ul>
+                        </fieldset>
+                    </details>
+                </fieldset>
+            </form>
         </div>
-        <p role="status"><span id="pdf-status"></span><span></span></p>
-        <div id="pdf-page" tabindex="0" role="region" aria-label="PDF page"></div>
-    </section>
+        <section id="pdf-viewer" aria-labelledby="pdf-title" hidden>
+            <div class="reader-bar">
+                <button id="pdf-close" type="button">Close PDF</button>
+                <h2 id="pdf-title"></h2>
+                <div class="pdf-controls">
+                    <button type="button" data-page-step="-1" aria-label="Previous page" title="Previous page" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <span id="pdf-page-count" aria-live="polite"></span>
+                    <button type="button" data-page-step="1" aria-label="Next page" title="Next page" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                    <button type="button" data-zoom-step="-0.25" aria-label="Zoom out" title="Zoom out" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                    <span id="pdf-zoom" aria-live="polite"></span>
+                    <button type="button" data-zoom-step="0.25" aria-label="Zoom in" title="Zoom in" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+                    <button type="button" data-fit="width" aria-label="Fit to width" title="Fit to width" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4v16M22 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"/></svg></button>
+                    <button type="button" data-fit="page" aria-label="Fit to page" title="Fit to page" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8v14H8ZM3 8V2h5m8 0h5v6M3 16v6h5m8 0h5v-6"/></svg></button>
+                </div>
+            </div>
+            <p role="status"><span id="pdf-status"></span><span></span></p>
+            <div id="preview-actions" hidden></div>
+            <div id="pdf-page" tabindex="0" role="region" aria-label="PDF page"></div>
+        </section>
+    </main>
 </body>
 </html>

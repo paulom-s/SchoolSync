@@ -27,8 +27,26 @@ function updateImportSubSubjects() {
     renderCustomDestination();
 }
 
-importSubject.addEventListener("change", updateImportSubSubjects);
+// Resolve just the selected automatic destination before offering a child choice.
+importSubject.addEventListener("change", async () => {
+    const subject = importSubjects.get(importSubject.value);
+    const owner = session;
+    updateImportSubSubjects();
+    librarySubjectStatus.textContent = "";
+    if (!subject || subject.subSubjects !== null || visibleDestinationRule(owner, subject)) return;
+    librarySubjectStatus.textContent = "Loading destination folders…";
+    try {
+        await ensureSubjectChildren(subject, owner);
+        if (isSessionActive(owner) && subject === importSubjects.get(importSubject.value)) {
+            librarySubjectStatus.textContent = "";
+            updateImportSubSubjects();
+        }
+    } catch (error) {
+        if (isSessionActive(owner) && subject === importSubjects.get(importSubject.value)) librarySubjectStatus.textContent = error.message;
+    }
+});
 
+const uploadProgress = document.getElementById("upload-progress");
 const importStatus = document.getElementById("photo-import-status");
 const driveApi = "https://www.googleapis.com/drive/v3";
 const driveUploadApi = "https://www.googleapis.com/upload/drive/v3";
@@ -122,12 +140,15 @@ function resetPhotoImport() {
     updateImportFileOptions();
     resetLibraryControls();
     submitImportButton.disabled = true;
+    closeDocumentImportButton.setAttribute("aria-current", "page");
+    openDocumentImportButton.removeAttribute("aria-current");
     importForm.hidden = true;
     documentBrowser.hidden = false;
     openDocumentImportButton.hidden = true;
     importReadOnlyMessage.hidden = true;
     importManagementControls.disabled = false;
     importFields.disabled = false;
+    uploadProgress.hidden = true;
     importStatus.textContent = "";
 }
 
@@ -212,10 +233,19 @@ async function prepareImportDestination(requestSession) {
 
 // Open the configured form immediately and retry a failed background lookup if needed.
 openDocumentImportButton.addEventListener("click", () => {
+    if (!importForm.hidden) return;
+    if (activePdf) closePdf();
     const requestSession = session;
     if (!isSessionActive(requestSession) || !requestSession.canRead
         || (requestSession.canUpload && !requestSession.rootFolderId)) {
         return;
+    }
+    leavePlanner();
+    if (!importSubject.value && !requestSession.workspaceBusy) {
+        const preferred = requestSession.globalPrefs?.defaultImportWorkspaceId;
+        // A missing preference must not redirect an import away from the visible level.
+        const target = requestSession.libraryCatalog?.levels.find(level => level.id === preferred) ?? requestSession.level;
+        if (target && target.id !== importLevel.value) selectImportLevel(requestSession, target.id);
     }
     importReadOnlyMessage.hidden = requestSession.canUpload;
     const configuredReadOnly = !googleCloudConfig?.apiKey;
@@ -224,8 +254,11 @@ openDocumentImportButton.addEventListener("click", () => {
     document.getElementById("grant-import-permissions").hidden = configuredReadOnly;
     importManagementControls.disabled = !requestSession.canUpload;
     documentBrowser.hidden = true;
+    closeDocumentImportButton.removeAttribute("aria-current");
+    openDocumentImportButton.setAttribute("aria-current", "page");
     importForm.hidden = false;
-    closeDocumentImportButton.focus();
+    closeDocumentImportButton.disabled = false;
+    importForm.querySelector("h2").focus();
     if (requestSession.canUpload) {
         prepareImportDestination(requestSession);
     }
@@ -238,6 +271,14 @@ document.getElementById("grant-import-permissions").addEventListener("click", ()
 
 // Return to the same folder without resetting a selection or an active import.
 closeDocumentImportButton.addEventListener("click", () => {
+    if (activePdf) return closePdf();
+    if (session?.plannerPage) return leavePlanner();
+    if (importForm.hidden) {
+        if (currentFolderPath.length > 1) listFolderContents(currentFolderPath.slice(0, 1));
+        return;
+    }
+    closeDocumentImportButton.setAttribute("aria-current", "page");
+    openDocumentImportButton.removeAttribute("aria-current");
     importForm.hidden = true;
     documentBrowser.hidden = false;
     openDocumentImportButton.focus();
@@ -416,6 +457,29 @@ function showImportSetup(setup, feedback = "", announceReady = true) {
 }
 
 
+// Limit Picker to the explicitly identified files or folders for this action.
+function scopedPicker(pending, requestSession, pickerConfig) {
+    const picker = google.picker;
+    const expectedIds = new Set(pending.map(item => item.id));
+    const onlyFolders = pending.every(item => item.mimeType !== "application/json");
+    const onlyJson = pending.length === 1 && !onlyFolders;
+    const view = new picker.DocsView(onlyFolders ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
+        .setIncludeFolders(!onlyJson)
+        .setSelectFolderEnabled(!onlyJson)
+        .setMimeTypes(onlyFolders ? folderMimeType : onlyJson ? "application/json" : `${folderMimeType},application/json`)
+        .setFileIds([...expectedIds].join(","));
+    const builder = new picker.PickerBuilder()
+        .addView(view)
+        .setOAuthToken(requestSession.token)
+        .setDeveloperKey(pickerConfig.apiKey)
+        .setAppId(pickerConfig.projectNumber)
+        .setOrigin(location.origin);
+    if (expectedIds.size > 1 && picker.Feature?.MULTISELECT_ENABLED) {
+        builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    }
+    return { builder, expectedIds };
+}
+
 // Open one Picker for the missing grants and verify the result with Drive.
 async function openImportAuthorization() {
     const requestSession = session;
@@ -446,23 +510,7 @@ async function openImportAuthorization() {
         }
         openingPicker = true;
         const picker = google.picker;
-        const expectedIds = new Set(setup.pending.map(item => item.id));
-        const onlyFolders = setup.pending.every(item => item.mimeType !== "application/json");
-        const onlyJson = setup.pending.length === 1 && !onlyFolders;
-        const view = new picker.DocsView(onlyFolders ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
-            .setIncludeFolders(!onlyJson)
-            .setSelectFolderEnabled(!onlyJson)
-            .setMimeTypes(onlyFolders ? folderMimeType : onlyJson ? "application/json" : `${folderMimeType},application/json`)
-            .setFileIds([...expectedIds].join(","));
-        const builder = new picker.PickerBuilder()
-            .addView(view)
-            .setOAuthToken(requestSession.token)
-            .setDeveloperKey(pickerConfig.apiKey)
-            .setAppId(pickerConfig.projectNumber)
-            .setOrigin(location.origin);
-        if (expectedIds.size > 1 && picker.Feature?.MULTISELECT_ENABLED) {
-            builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
-        }
+        const { builder, expectedIds } = scopedPicker(setup.pending, requestSession, pickerConfig);
         const pickerDialog = builder
             // Verify selected IDs and recheck all grants before reporting success.
             .setCallback(async result => {
@@ -1214,6 +1262,15 @@ async function uploadDocumentImport(queuePath, documents, selectedCount, details
 }
 
 
+// Measure confirmed originals, not estimated bytes or the final verification stage.
+function reportUploadCount(done, total) {
+    if (!uploadProgress.hidden && total) {
+        uploadProgress.max = total;
+        uploadProgress.value = done;
+    }
+    importStatus.textContent = `Uploading files… ${done} of ${total} confirmed (${Math.floor(100 * done / total)}%).`;
+}
+
 // Upload missing originals and record preserved files without publishing a ticket.
 async function restoreImportOriginals(batchPath, remaining, resumeFiles, registry, details, requestSession, showRegistryProgress) {
     const bundle = batchPath.at(-1);
@@ -1223,7 +1280,7 @@ async function restoreImportOriginals(batchPath, remaining, resumeFiles, registr
         if (!isSessionActive(requestSession)) {
             throw new Error("Sign in again to continue the import.");
         }
-        importStatus.textContent = `Uploading files… ${originals.length} of ${remaining.length} complete.`;
+        reportUploadCount(originals.length, remaining.length);
         const key = importFileKey(hash, keepOriginal);
         const original = resumeFiles.get(key)
             ?? await createImportFile(batchPath, key, {
@@ -1243,6 +1300,7 @@ async function restoreImportOriginals(batchPath, remaining, resumeFiles, registr
                 destination: details.destination
             }, requestSession);
         }
+        reportUploadCount(originals.length + 1, remaining.length);
         confirmedFiles.push(original);
         originals.push({
             fileId: original.id, name: original.name, mimeType: original.mimeType,
@@ -1264,6 +1322,7 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to continue the import.");
     }
+    uploadProgress.removeAttribute("value");
     importStatus.textContent = `Verifying ${originals.length} ${originals.length === 1 ? "file" : "files"}...`;
     await verifyBeforeTicket?.(confirmedFiles);
     const regularHashes = originals.flatMap(
@@ -1362,7 +1421,7 @@ function validateImportSizes(files) {
 importForm.addEventListener("submit", async event => {
     event.preventDefault();
     const requestSession = session;
-    if (importFields.disabled || !isSessionActive(requestSession) || !requestSession.canUpload || !requestSession.importAuthorized) {
+    if (importFields.disabled || requestSession?.catalogLoading || requestSession?.importSelectionBusy || requestSession?.workspaceBusy || !isSessionActive(requestSession) || !requestSession.canUpload || !requestSession.importAuthorized) {
         return;
     }
     const formData = new FormData(importForm);
@@ -1382,6 +1441,10 @@ importForm.addEventListener("submit", async event => {
     });
     importFields.disabled = true;
     setImportAccessControlsDisabled(true);
+    requestSession.uploading = true;
+    updateDefaultButtons(requestSession);
+    uploadProgress.hidden = false;
+    uploadProgress.removeAttribute("value");
     importStatus.textContent = "Checking the import folder and files…";
 
     try {
@@ -1438,6 +1501,7 @@ importForm.addEventListener("submit", async event => {
         );
         if (isSessionActive(requestSession)) {
             importForm.reset();
+            importLevel.value = level.id;
             updateImportFileOptions();
             updateImportSubSubjects();
             importStatus.textContent = message;
@@ -1450,6 +1514,9 @@ importForm.addEventListener("submit", async event => {
     } finally {
         if (isSessionActive(requestSession)) {
             importFields.disabled = false;
+            requestSession.uploading = false;
+            uploadProgress.hidden = true;
+            updateDefaultButtons(requestSession);
             setImportAccessControlsDisabled(false);
         }
     }
