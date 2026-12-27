@@ -1,7 +1,7 @@
 # SchoolSync — Project plan (V3.2)
 
 ## Purpose
-A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
+A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. SchoolSync is available as a functional beta through individual Google Cloud configuration and private Drive libraries. OAuth access remains subject to each project's Google authorization settings. Updates may cause incompatible changes or data loss; final security and reliability validation is pending.
 
 ## Architecture
 - Support current schemas only during development; no legacy compatibility or migration mechanisms. Retain safe recovery for current-format operations.
@@ -58,8 +58,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Reserve workspace navigation for future search and the import form for the future processing shortcut.
 - Keep the interface simple and consistent, with clear loading, empty and error states. Show operation indicators and indeterminate progress during preparation and verification. During uploads report confirmed originals divided by expected originals, including verified resumed files.
 
-### 6. Individual Google Cloud configuration (future public distribution)
-- Individual configuration is implemented for closed testing. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
+### 6. Individual Google Cloud configuration (beta distribution)
+- Individual configuration is implemented for beta use. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
 - Start with an empty default configuration. First-run setup and Google Cloud settings allow entry, editing and reset of the OAuth client ID, Google Picker API key and Google Cloud project number.
 - Mask all three configuration fields when opening settings. Each visibility button affects only its own field. This is visual privacy only. Storage, validation and export use the original values.
 - Read-only mode requires only the OAuth client ID. Full access also requires the Picker API key and numeric Cloud project number. Validate formats before saving or loading the selected identifiers as JSON under `schoolsync.googleCloud` in localStorage. Configuration is specific to the browser profile and site origin. For full access, use all three values from the same Cloud project. Require the current configuration schema with an explicit access mode. Reject obsolete formats. Google validates the credentials, enabled APIs and account authorization during the live workflow.
@@ -75,13 +75,13 @@ A personal school library for browsing, importing, organizing and searching cour
 - No separate SchoolSync authentication or two-factor system is planned.
 - Start Google authorization only after a user click. Use the standard Google account chooser for routine sign-in. The saved browser preference determines whether to show SchoolSync's notice and contains no account identifier. Google returns granted scopes after authorization. At token expiry, cancel pending requests, clear the library and offer manual sign-in.
 - “Revoke Google access” is the only disconnection action. Enable it only with an unexpired access token and at least one granted Drive scope. It confirms that SchoolSync's Google permissions will be removed, the session will end, renewed consent will be required, and Drive documents will remain intact. Clear the saved connection preference on confirmation, reuse local session cleanup and pass the current in-memory token to Google Identity Services `google.accounts.oauth2.revoke()`. Disable sign-in while awaiting the callback. Report success only when Google returns `successful: true`. On error or after 30 seconds without confirmation, explain that access may remain authorized and direct the user to the Google Account's third-party connections. The CSP permits the SDK's specific OAuth revocation endpoint. Token expiration and page closure do not trigger revocation. No additional OAuth scopes or Drive requests are required.
-- Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before public distribution.
+- Prioritize preventing token theft: review XSS risks and unsafe DOM operations, strengthen Content Security Policy where compatible with Google services and PDF.js, review and pin external dependencies, retain minimal OAuth scopes and folder authorization checks, and review Git history and Google Cloud credential restrictions. Validate changes before stable release.
 - Local, version-pinned PDF.js and a restrictive meta CSP are in place. Google sign-in, Picker, Drive import and PDF viewer flows validated under this policy. Use the official PDF.js 6.5.438 legacy distribution in `vendor/pdfjs/6.5.438/`. Its verified archive SHA-256 is `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`. Verify upstream advisories, archive integrity, runtime resources and licenses on upgrades. The meta CSP permits WebAssembly decoding and pins the Picker stylesheet by hash; verify official stylesheet changes before updating the hash. Meta CSP cannot enforce `frame-ancestors` or report-only mode.
 - Direct authenticated Drive requests use a shared HTTPS origin and path allowlist and reject redirects. Google Picker continues to use its SDK authorization. Navigation, PDF downloads and imports validated with an authorized account.
 
 ### 8. Simplified Google Drive authorization
 - Request only `drive.readonly` in configured read-only mode. In full-access mode, request `drive.readonly` and `drive.file` together during sign-in. Do not request full Drive write access.
-- Show a security and privacy notice before first authorization, after revocation and when the user explicitly requests missing permissions. Present three concise sections: Permissions, Google verification, and Security & risks. Explain the requested permissions, the limits of safeguards, backups, and the unverified-app warning expected during closed testing, including Google's Back to safety and Continue options. When the notice applies, open Google OAuth after the user continues.
+- Show a security and privacy notice before first authorization, after revocation and when the user explicitly requests missing permissions. Present three concise sections: Permissions, Google verification, and Security & risks. Explain the requested permissions, the limits of safeguards, backups, and the unverified-app warning expected during beta testing, including Google's Back to safety and Continue options. When the notice applies, open Google OAuth after the user continues.
 - Check the granted scopes with Google Identity Services `hasGrantedAllScopes()` after each token response. Require read access for the library and both scopes for import management and Drive mutations. Offer explicit reauthorization for incomplete grants and keep the available access when a retry is declined without a new token. Clear permission state with the session.
 - Keep **Manage imports** available with operational controls disabled when write access is unavailable. In configured read-only mode, explain how to switch modes in settings. In full-access mode with only read consent, offer reauthorization. Offer explicit reauthorization when Google reports refused permissions and report genuine sign-in failures separately.
 - After sign-in with both OAuth scopes, check `isAppAuthorized` and `canAddChildren` on both `__imports` and `__pendings`, and `isAppAuthorized` and `canEdit` on existing `preserved_files.json` and `import_config.json` files. Show the top-level **Authorize import access** button when access is incomplete. Only a click opens the filtered Google Picker view with grantable items still missing authorization. Enable multiple selection where available, validate returned IDs and recheck grants after Picker closes, including on cancellation. Hide the button when all required access is confirmed. Drive owner permissions must be granted separately. When the registry is absent, leave its creation to the existing validated import path.
@@ -129,7 +129,7 @@ Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or no
 1. Lightweight structural and keyword index search (section 4).
 2. AI import-processing shortcut (section 3).
 3. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
-4. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and public release readiness.
+4. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and stable release readiness.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -152,12 +152,12 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Manual interruption recovery by refreshing during uploads validated.
 - [x] Partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end AI assistant processing validated. Cross-device concurrent imports are a documented limitation.
 - [x] Unified Picker authorization after revocation validated, including mixed folder/file selection and partial or cancelled selection.
-- [ ] Review Cloud key restrictions and previously published identifiers before public release.
+- [ ] Review Cloud key restrictions and previously published identifiers before stable release.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
 - [ ] Manually validate library initialization, interrupted setup, dynamic subjects and configuration portability.
 - [ ] Manually validate automatic and nested destinations, read-only rules, interrupted imports and preserved originals on Drive.
-- [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on public release.
+- [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on stable release.
 
 ## Current progress
 - [x] Git repository, static site skeleton and GitHub Pages setup.
@@ -183,9 +183,9 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Google Cloud setup guide published and linked from the site.
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [x] Explicit Google access revocation implemented.
-- [ ] Final security audit before public release, including dependency advisories, Git history, key rotation and Cloud restrictions.
+- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 - [ ] Validate the AI assistant skill and scheduled import processing.
-- [ ] Review licensing, privacy information and Google API policies before public release.
+- [ ] Review licensing, privacy information and Google API policies before stable release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
