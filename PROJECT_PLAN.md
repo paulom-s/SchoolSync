@@ -1,9 +1,10 @@
-# SchoolSync — Project plan (V3.0)
+# SchoolSync — Project plan (V3.1)
 
 ## Purpose
 A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
 
 ## Architecture
+- Support current schemas only during development; no legacy compatibility or migration mechanisms. Retain safe recovery for current-format operations.
 - Public source code and static hosting on GitHub Pages.
 - Native HTML, CSS and JavaScript; Google Identity Services OAuth and Google Drive API.
 - Private school files remain in Drive. No server, external database or paid AI API planned.
@@ -44,6 +45,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Keep original imports until the output has been verified; report processing results and errors.
 - Queue integration validated end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
 
+- Plan a configurable conversation URL and a shortcut that opens it and copies the import-processing command. Do not send messages automatically or require an AI API.
+
 ### 4. Search
 - Plan lightweight search over labels, notes and links in the structural index and terms in the keyword index. Use the existing Drive files as the source, scoped to the connected library. Full PDF text extraction and content indexing are outside this scope.
 
@@ -52,14 +55,14 @@ A personal school library for browsing, importing, organizing and searching cour
 - Keep the interface simple and consistent, with clear loading, empty and error states. Manual import tools display stage-specific feedback; progress bars remain planned.
 
 ### 6. Individual Google Cloud configuration (future public distribution)
-- Keep the current personal-use model until this feature is implemented and validated. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
+- Individual configuration is implemented for closed testing. Distribute SchoolSync through a single shared GitHub Pages site, without requiring users to host their own instance.
 - Start with an empty default configuration. First-run setup and Google Cloud settings allow entry, editing and reset of the OAuth client ID, Google Picker API key and Google Cloud project number.
-- Read-only mode requires only the OAuth client ID. Full access also requires the Picker API key and numeric Cloud project number. Validate formats before saving or loading the selected identifiers as JSON under `schoolsync.googleCloud` in localStorage. Configuration is specific to the browser profile and site origin. For full access, use all three values from the same Cloud project. The stored fields determine the mode and existing three-field configurations continue to use full access. Google validates the credentials, enabled APIs and account authorization during the live workflow.
-- Changing or resetting the configuration ends the local session and clears the remembered authorization preference. Reset removes the saved configuration. OAuth tokens remain in memory. The form accepts only the three configuration fields.
+- Read-only mode requires only the OAuth client ID. Full access also requires the Picker API key and numeric Cloud project number. Validate formats before saving or loading the selected identifiers as JSON under `schoolsync.googleCloud` in localStorage. Configuration is specific to the browser profile and site origin. For full access, use all three values from the same Cloud project. Require the current configuration schema with an explicit access mode. Reject obsolete formats. Google validates the credentials, enabled APIs and account authorization during the live workflow.
+- Changing or resetting the configuration ends the local session and clears the remembered authorization preference. Reset removes the saved configuration. OAuth tokens remain in memory. The form accepts only the current mode and relevant configuration identifiers.
 - The in-site Setup help covers project creation, Drive API, Picker API for full access, OAuth consent and test users, the exact JavaScript origin `https://paulom-s.github.io`, and the optional local origin `http://localhost:8000`. Restrict the browser key to Google Picker API and website referrers including the site and `https://docs.google.com/*`. [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample)
 - New `schoolsync-config.json` exports contain only a `googleCloud` section. Import the same format after validating its identifiers and access mode. Confirm replacement and keep exports private because they may contain the Picker API key.
 - Each user authenticates with their own Google account and uses their own Cloud project and associated API quotas. No shared default project, additional hosting or SchoolSync backend is required.
-- Before migration, review previously published identifiers and restrictions; replace or revoke the old Picker API key as appropriate. Removing identifiers from current files does not remove them from Git history.
+- Before public release, review previously published identifiers and restrictions; replace or revoke the old Picker API key as appropriate. Removing identifiers from current files does not remove them from Git history.
 - Validate the setup, authentication and import workflow on desktop and mobile before making this distribution model available. Retain the experimental-use and privacy warnings; individual projects do not eliminate Google OAuth requirements or application security risks.
 
 ### 7. Security hardening and OAuth session management
@@ -93,11 +96,11 @@ A personal school library for browsing, importing, organizing and searching cour
 - Validate initialization, recovery, subject discovery and portability, authorization and imports on desktop and mobile.
 
 ### Implementation priorities
-1. Individual Google Cloud configuration (section 6), including credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
-2. Library initialization (section 9).
-3. Lightweight structural and keyword index search (section 4).
-4. Interface design and ergonomics (section 5).
-5. Final security audit, desktop/mobile and independent-account validation, documentation and public release decision.
+1. Interface redesign and responsive ergonomics (section 5).
+2. Lightweight structural and keyword index search (section 4).
+3. AI import-processing shortcut (section 3).
+4. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
+5. Google Cloud setup guide, AI assistant skill and scheduled processing validation, and public release decision.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -120,7 +123,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Manual interruption recovery by refreshing during uploads validated.
 - [x] Partial recovery, unfinished batch deletion, preserved registry maintenance and end-to-end AI assistant processing validated. Cross-device concurrent imports are a documented limitation.
 - [x] Unified Picker authorization after revocation validated, including mixed folder/file selection and partial or cancelled selection.
-- [ ] Review Cloud key restrictions and previously published identifiers during individual configuration migration.
+- [ ] Review Cloud key restrictions and previously published identifiers before public release.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
 - [ ] Validate configuration input, editing, reset and account isolation.
 - [ ] Manually validate library initialization, interrupted setup, dynamic subjects and configuration portability.
@@ -139,12 +142,15 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] AI-assisted processing workflow and queue integration validated.
-- [ ] Lightweight structural and keyword index search.
 - [ ] Interface design and ergonomics.
-- [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
+- [ ] Lightweight structural and keyword index search.
+- [ ] AI import-processing shortcut.
+- [x] Individual Google Cloud configuration implemented.
+- [ ] Google Cloud setup documentation and final validation.
 - [x] Explicit Google access revocation implemented.
 - [ ] Final security audit before public release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
-- [ ] SchoolSync structure template and library initialization.
+- [x] SchoolSync structure template and library initialization implemented.
+- [ ] Manual validation of initialization and current import formats.

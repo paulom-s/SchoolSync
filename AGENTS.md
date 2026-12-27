@@ -19,6 +19,7 @@
 - Keep the progress checklists identical in both documents and update them together.
 
 ## Architecture and security
+- During development, support only current schemas and formats. Remove obsolete compatibility branches, migrations and legacy fallbacks unless explicitly requested. Preserve recovery for interrupted operations using current formats.
 - Never permanently delete Google Drive files or folders or empty the Drive trash. All authorized deletions must move items to trash only, including import cleanup and maintenance.
 - Focus on software development. Only modify the user's Google Drive or school documents when explicitly requested.
 - Static GitHub Pages site using native HTML, CSS and JavaScript. No backend, paid API or external database without approval.

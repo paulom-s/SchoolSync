@@ -45,7 +45,7 @@ In **Manage imports**, choose a level and subject. **Configure subjects** offers
 
 After sign-in with write permission, SchoolSync checks `__imports`, `__pendings` and existing `preserved_files.json` and `import_config.json` files. If access is incomplete, use **Authorize import access** at the top of the page. Google Picker offers multiple selection where available. SchoolSync rechecks access when Picker closes. If some items still need authorization, use the same button again. If the registry is missing, SchoolSync creates it when a preserved import needs it.
 
-SchoolSync requires current upload plans, tickets and a version 3 preserved registry. If your existing registry is empty and uses another version, set its contents to `{"version":3,"files":[]}` before importing preserved originals.
+SchoolSync requires current upload plans, tickets and a version 3 preserved registry. Older formats are not supported during development.
 
 **Revoke Google access** clears the saved preference and asks Google to remove SchoolSync's permissions. After successful revocation, you must grant consent again the next time you sign in. No Drive documents are deleted. If revocation cannot be confirmed, open your Google Account's third-party connections, select SchoolSync and choose **Remove access**. [Google Account connections](https://myaccount.google.com/connections)
 
@@ -61,15 +61,18 @@ SchoolSync requires current upload plans, tickets and a version 3 preserved regi
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] AI-assisted processing workflow and queue integration validated.
-- [ ] Lightweight structural and keyword index search.
 - [ ] Interface design and ergonomics.
-- [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
+- [ ] Lightweight structural and keyword index search.
+- [ ] AI import-processing shortcut.
+- [x] Individual Google Cloud configuration implemented.
+- [ ] Google Cloud setup documentation and final validation.
 - [x] Explicit Google access revocation implemented.
 - [ ] Final security audit before public release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
-- [ ] SchoolSync structure template and library initialization.
+- [x] SchoolSync structure template and library initialization implemented.
+- [ ] Manual validation of initialization and current import formats.
 
 
 ---
