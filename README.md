@@ -1,12 +1,12 @@
-# SchoolSync
+# 📚 SchoolSync
 
 A personal school library in Google Drive, with a browser-based document reader, planner and AI-assisted import workflow. Designed primarily for ChatGPT Plus; other assistants with suitable Drive access may work but have not been tested.
 
-**[Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
+**[🌐 Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
 > **Beta — functional, under active development.** Updates may introduce bugs or incompatible changes and could cause data loss. Security safeguards are implemented, but the final security audit and real-Drive validation are incomplete; security and reliability are not guaranteed. Keep backups, avoid sensitive data and concurrent writes from different devices.
 
-## Features
+## ✨ Features
 
 - Browse school documents and preview PDFs, text and images.
 - Create a private library with your own school years and subjects.
@@ -14,20 +14,22 @@ A personal school library in Google Drive, with a browser-based document reader,
 - Import documents, detect duplicates, preserve originals and recover interrupted uploads.
 - Use a compatible AI assistant to process imports and help with revision.
 
-## Google Cloud setup
+<a id="google-cloud-setup"></a>
 
-Each tester needs their own Google Cloud project. No client secret is needed by SchoolSync.
+## ⚙️ Google Cloud setup
+
+Each user needs their own Google Cloud project. *No client secret is needed by SchoolSync.*
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project.
 2. In [API Library](https://console.cloud.google.com/apis/library), enable **Google Drive API** and, for full access, **Google Picker API**.
-3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding, audience and data access. For an external app in testing, add your own Google account as a test user. Configure the Drive scopes `https://www.googleapis.com/auth/drive.readonly` and, for full access, `https://www.googleapis.com/auth/drive.file`. Keep the app in testing for the beta; follow Google's applicable verification and usage requirements.
-4. In [Clients](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**. Add `https://paulom-s.github.io` as an authorized JavaScript origin (no path or trailing slash). Copy the client ID, not the client secret.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding (app name, support email and developer contact email), audience and data access. Select External if you use a personal Google account. For an external app in testing, add your own Google account as a test user. Configure the Drive scopes `https://www.googleapis.com/auth/drive.readonly` and, for full access, `https://www.googleapis.com/auth/drive.file`. Keep the app in testing for the beta; follow Google's applicable verification and usage requirements.
+4. In [Clients](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**. Add `https://paulom-s.github.io` as an authorized JavaScript origin (no path or trailing slash). Copy the **client ID**, not the client secret. No redirect URI is required for the browser token flow.
 5. For full access, open [Credentials](https://console.cloud.google.com/apis/credentials), create an API key, restrict it to **Google Picker API**, and set website restrictions to `https://paulom-s.github.io/*` and `https://docs.google.com/*`. Copy the key and the numeric project number from the same project (see [project settings](https://console.cloud.google.com/iam-admin/settings)).
 6. Open SchoolSync → **Google Cloud settings**. Enter the OAuth client ID for Read-only, or all three values for Full access. Save and sign in with your test account. Google may show an unverified-app warning; continue only for your own trusted test project.
 
-Keep exported configuration files private. Browser-stored settings are not encrypted. Google Console labels may vary; the guide still needs validation with an independent project.
+*Keep exported configuration files private. Browser-stored settings are not encrypted. Google Console labels may vary; the guide still needs validation with an independent project.*
 
-## First use
+## 🎒 First use
 
 Choose **Initialize SchoolSync** in Full access, enter your school year and subjects, and confirm. SchoolSync creates and verifies the library directly in My Drive using public templates and a custom folder marker. Resume interrupted setup using the same browser profile and OAuth client.
 
@@ -37,13 +39,16 @@ Select a workspace to use Timetable and Tasks. Use **Set up workspace** to autho
 
 Use **Manage imports** to select a destination, add optional comments and upload. Authorize the requested folders/files in Picker, wait for verification, then ask your AI assistant to process the queue. Use **Unfinished imports** for interrupted uploads. The AI assistant needs separate Drive access; SchoolSync does not send documents to an AI API.
 
-## Privacy and safety
+## 🔒 Privacy and safety
 
 SchoolSync is a static browser application without a dedicated backend. Drive read-only permission can read the entire connected Drive; drive.file allows writing to explicitly authorized or app-created items, not automatically to existing folder contents. Access tokens stay in memory; settings and some library/planner data are cached locally. Use a trusted browser profile.
 
 The public folder marker identifies a library, not an access-control boundary. SchoolSync checks permissions and paths before mutations. It is designed to trash rather than permanently delete files. Revoke permissions through Settings or [Google Account connections](https://myaccount.google.com/connections).
 
 ## 🚀 Current progress
+
+### Completed
+
 - [x] Git repository, static site skeleton and GitHub Pages setup.
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
@@ -60,28 +65,31 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
 - [x] Import workspace selection, confirmed-file progress and preview fallback actions.
 - [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] Lightweight structural and keyword index search.
-- [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.
 - [x] Google Cloud setup guide published and linked from the site.
-- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [x] Explicit Google access revocation implemented.
-- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
-- [ ] Validate the AI assistant skill and scheduled import processing.
-- [ ] Review licensing, privacy information and Google API policies before stable release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
+
+### Remaining (priority order)
+
+- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
+- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
+- [ ] Lightweight structural and keyword index search.
+- [ ] AI import-processing shortcut.
+- [ ] Validate the AI assistant skill and scheduled import processing.
+- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
+- [ ] Review licensing, privacy information and Google API policies before stable release.
 
 
-## Beta testing
+## 🧪 Beta testing
 
 Beta users need their own Google Cloud project and should use a dedicated Google account. Test initialization, document imports, planner edits and recovery on desktop and mobile. Report reproducible issues without including school documents, credentials or private Drive identifiers. A stable release remains pending the checks above.
 
-## Local development
+## 🛠️ Local development
 
 Run `python3 -m http.server 8000` from the repository root. Add `http://localhost:8000` to OAuth JavaScript origins and `http://localhost:8000/*` to Picker key website restrictions.
 

@@ -160,6 +160,9 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on stable release.
 
 ## Current progress
+
+### Completed
+
 - [x] Git repository, static site skeleton and GitHub Pages setup.
 - [x] Google Cloud project, Drive API and OAuth web client configured.
 - [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
@@ -176,18 +179,21 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
 - [x] Import workspace selection, confirmed-file progress and preview fallback actions.
 - [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] Lightweight structural and keyword index search.
-- [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.
 - [x] Google Cloud setup guide published and linked from the site.
-- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [x] Explicit Google access revocation implemented.
-- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
-- [ ] Validate the AI assistant skill and scheduled import processing.
-- [ ] Review licensing, privacy information and Google API policies before stable release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
+
+### Remaining (priority order)
+
+- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
+- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
+- [ ] Lightweight structural and keyword index search.
+- [ ] AI import-processing shortcut.
+- [ ] Validate the AI assistant skill and scheduled import processing.
+- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
+- [ ] Review licensing, privacy information and Google API policies before stable release.
