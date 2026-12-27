@@ -173,47 +173,53 @@ document.getElementById("google-cloud-form").addEventListener("submit", (event) 
 // Open the browser's file picker for a local configuration file.
 document.getElementById("import-google-cloud").addEventListener("click", () => googleCloudFile.click());
 
+// Accept only the current Google Cloud export envelope.
+function parsePortableSchoolSyncConfig(json) {
+    if (!hasLibraryKeys(json, ["googleCloud"])) return null;
+    const { mode, ...values } = json.googleCloud ?? {};
+    const config = validateGoogleCloudConfig(values);
+    return config && mode === getGoogleCloudMode(config) ? config : null;
+}
+
 // Validate the selected file and use the normal save flow after confirmation.
 googleCloudFile.addEventListener("change", async () => {
     const file = googleCloudFile.files[0];
     if (!file) {
         return;
     }
-    let config;
+    let imported;
     try {
-        if (file.size > 8192) {
+        if (file.size > 2_000_000) {
             throw new Error("Configuration file is too large.");
         }
-        const { mode, ...values } = JSON.parse(await file.text());
-        config = validateGoogleCloudConfig(values);
-        if (!config || mode !== getGoogleCloudMode(config)) {
-            throw new Error("Invalid configuration.");
-        }
+        imported = parsePortableSchoolSyncConfig(JSON.parse(await file.text()));
     } catch {
-        config = null;
+        imported = null;
     }
     if (!googleCloudDialog.open || googleCloudFile.files[0] !== file) {
         return;
     }
     googleCloudFile.value = "";
     googleCloudError.textContent = "";
-    if (!config) {
-        googleCloudError.textContent = "Invalid configuration file. Check the JSON format, access mode and required Google Cloud identifiers.";
+    if (!imported) {
+        googleCloudError.textContent = "Invalid configuration file. Check the JSON format, access mode, and Google Cloud identifiers.";
         return;
     }
     if (googleCloudConfig && !window.confirm("Replace the saved Google Cloud configuration? Changing it ends your current SchoolSync session.")) {
         return;
     }
-    saveGoogleCloudConfig(config);
+    saveGoogleCloudConfig(imported);
 });
 
-// Download only the validated saved settings and their access mode.
+// Download only the saved Google Cloud settings.
 exportGoogleCloudButton.addEventListener("click", () => {
     const config = validateGoogleCloudConfig(googleCloudConfig);
     if (!config) {
         return;
     }
-    const json = JSON.stringify({ mode: getGoogleCloudMode(config), ...config }, null, 2);
+    const json = JSON.stringify({
+        googleCloud: { mode: getGoogleCloudMode(config), ...config }
+    }, null, 2);
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -596,9 +602,11 @@ function waitForDriveRetry(delay, attempt, status, signal) {
 async function fetchAuthenticatedDrive(url, requestSession, options, status) {
     const destination = new URL(url);
     const allowedPath = /^\/(?:upload\/)?drive\/v3\/files(?:\/[A-Za-z0-9_-]+)?$/;
+    const allowedAccountRead = destination.pathname === "/drive/v3/about"
+        && destination.search === "?fields=user(permissionId)" && (options.method ?? "GET") === "GET";
     if (destination.protocol !== "https:" || destination.origin !== "https://www.googleapis.com"
         || destination.username || destination.password || destination.hash
-        || !allowedPath.test(destination.pathname)) {
+        || (!allowedPath.test(destination.pathname) && !allowedAccountRead)) {
         throw new Error("Blocked an unexpected Google Drive request destination.");
     }
 
@@ -695,23 +703,36 @@ async function listDriveFiles(query, fileFields, requestSession = session, signa
 }
 
 
-// Find the unique SchoolSync root folder and open it.
+// List all visible, non-trashed SchoolSync root candidates.
+async function listSchoolSyncRoots(requestSession, status) {
+    const query = `name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`;
+    return listDriveFiles(query, "id,name,appProperties", requestSession, undefined, status);
+}
+
+
+// Open an existing library or offer safe initialization when no root exists.
 async function findSchoolSyncFolder(reopenImports) {
     const requestSession = session;
-    const query = `name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`;
-    const folders = await listDriveFiles(query, "id,name");
-
+    const folders = await listSchoolSyncRoots(requestSession);
     if (!folders || !isSessionActive(requestSession)) {
         return;
     }
-    if (folders.length !== 1) {
-        driveError.textContent = folders.length === 0
-            ? "The SchoolSync folder was not found in Google Drive."
-            : "More than one SchoolSync folder was found in Google Drive.";
+    if (folders.length > 1) {
+        librarySetupStatus.textContent = "More than one SchoolSync folder was found in Google Drive.";
         return;
     }
+    const root = folders[0];
+    if (!root || root.appProperties?.schoolSyncState === "pending") {
+        await offerLibraryInitialization(requestSession, root);
+        return;
+    }
+    return openSchoolSyncLibrary(requestSession, root, reopenImports);
+}
 
-    requestSession.rootFolderId = folders[0].id;
+
+// Connect the verified root to library browsing and the existing import flow.
+function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed = null) {
+    requestSession.rootFolderId = root.id;
     openDocumentImportButton.hidden = false;
     if (requestSession.canUpload) {
         prepareImportDestination(requestSession);
@@ -719,7 +740,22 @@ async function findSchoolSyncFolder(reopenImports) {
     if (reopenImports) {
         openDocumentImportButton.click();
     }
-    return listFolderContents([folders[0]]);
+    updateLibraryCatalog(requestSession, false, seed);
+    loadDestinationRules(requestSession).then(
+        // The catalogue can finish before the Drive rule snapshot.
+        () => {
+            if (isSessionActive(requestSession) && visibleDestinationRule(requestSession, importSubjects.get(importSubject.value))) {
+                updateImportSubSubjects();
+            }
+        }
+    ).catch(
+        // Report unavailable rules without preventing library browsing or import recovery.
+        error => { if (isSessionActive(requestSession)) destinationStatus.textContent = error.message; }
+    );
+    if (!seed) {
+        reportExistingLibraryStructure(requestSession);
+    }
+    return listFolderContents([root]);
 }
 
 

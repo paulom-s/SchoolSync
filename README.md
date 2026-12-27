@@ -20,8 +20,9 @@ A public release is planned around a shared website where each user connects the
 ## ✨ Features
 
 - Sign in with Google and browse your private school library.
+- Initialize a library with your own school level, subjects and optional sub-subjects.
 - Read PDFs directly in the browser.
-- Import photos, PDFs and common office documents with subject and optional document details.
+- Import mixed photos, PDFs and office documents with a verified destination and optional processing comments.
 - Skip duplicate files, preserve selected originals and recover interrupted imports.
 - Restore unfinished imports in stages and manage the preserved-file registry on demand.
 - Ask a compatible AI assistant to organize imported material, update courses and help with revision.
@@ -34,11 +35,17 @@ Avoid simultaneous imports into the same library from different devices or brows
 
 On first use, open **Google Cloud settings**. **Read-only** requires an OAuth client ID and lets you browse Drive and view PDFs. **Full access** also requires the Picker API key and numeric project number from the same project and enables imports after Google grants the required permissions. SchoolSync checks formats when saving. Google checks the credentials during sign-in and Picker authorization. Edit, switch modes or reset from the same settings. Changing or resetting them ends the local session.
 
-Use **Export configuration** to download the saved mode and identifiers as `schoolsync-config.json`. Use **Import configuration** to load that file in another browser. Replacing saved settings requires confirmation. Keep the file private because it may contain your Picker API key.
+Use **Export configuration** to download Google Cloud settings as `schoolsync-config.json`. Keep it private because it may contain your Picker API key. **Import configuration** accepts the current Google Cloud export and asks before replacing saved settings.
 
 Select **Sign in with Google** to choose an authorized Google account. SchoolSync shows its authorization notice on first use, after revocation and when you request missing permissions. It skips the notice for routine sign-in when authorization is remembered in this browser. Access tokens stay in memory. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
 
-After sign-in with write permission, SchoolSync checks `__imports`, `__pendings` and an existing `preserved_files.json`. If access is incomplete, use **Authorize import access** at the top of the page. Google Picker offers multiple selection where available. SchoolSync rechecks access when Picker closes. If some items still need authorization, use the same button again. SchoolSync creates the registry only when an import needs it.
+If Drive has no SchoolSync library, sign in with both Drive permissions and choose **Initialize SchoolSync**. Enter your own school level and subjects, with one optional sub-subject per line. If setup is interrupted, sign in again and resume using the same browser profile and OAuth client.
+
+In **Manage imports**, choose a level and subject. **Configure subjects** offers automatic detection, one fixed folder, or a checklist of allowed folders in an expandable tree. The import ticket records the complete Drive path. A batch can contain different document types and chapters for the same destination. The assistant classifies each file and follows optional comments. **Refresh subjects** updates the automatic catalog and keeps your custom rules.
+
+After sign-in with write permission, SchoolSync checks `__imports`, `__pendings` and existing `preserved_files.json` and `import_config.json` files. If access is incomplete, use **Authorize import access** at the top of the page. Google Picker offers multiple selection where available. SchoolSync rechecks access when Picker closes. If some items still need authorization, use the same button again. If the registry is missing, SchoolSync creates it when a preserved import needs it.
+
+SchoolSync requires current upload plans, tickets and a version 3 preserved registry. If your existing registry is empty and uses another version, set its contents to `{"version":3,"files":[]}` before importing preserved originals.
 
 **Revoke Google access** clears the saved preference and asks Google to remove SchoolSync's permissions. After successful revocation, you must grant consent again the next time you sign in. No Drive documents are deleted. If revocation cannot be confirmed, open your Google Account's third-party connections, select SchoolSync and choose **Remove access**. [Google Account connections](https://myaccount.google.com/connections)
 
@@ -54,7 +61,7 @@ After sign-in with write permission, SchoolSync checks `__imports`, `__pendings`
 - [x] Integrated PDF reader.
 - [x] Document import queue.
 - [x] AI-assisted processing workflow and queue integration validated.
-- [ ] Local search and indexing.
+- [ ] Lightweight structural and keyword index search.
 - [ ] Interface design and ergonomics.
 - [ ] Individual Google Cloud configuration and setup documentation for future public distribution.
 - [x] Explicit Google access revocation implemented.

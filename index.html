@@ -21,6 +21,9 @@
     <link rel="stylesheet" href="css/style.css">
     <script src="js/app.js" defer></script>
     <script src="js/photo-import.js" defer></script>
+    <script src="js/library.js" defer></script>
+    <script src="js/import-destinations.js" defer></script>
+    <script src="js/library-init.js" defer></script>
     <script src="js/unfinished-imports.js" defer></script>
     <script src="js/preserved-maintenance.js" defer></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -83,6 +86,40 @@
     <p role="status"><span id="auth-status">Not connected</span><span></span></p>
     <p role="status"><span id="import-access-status"></span><span></span></p>
     <p id="drive-error" role="alert"></p>
+    <button id="initialize-library" type="button" hidden>Initialize SchoolSync</button>
+    <p id="library-setup-status" role="status"></p>
+    <dialog id="subject-configuration" aria-labelledby="subject-configuration-title">
+        <h2 id="subject-configuration-title">Configure subjects</h2>
+        <form id="subject-configuration-form" method="dialog">
+            <label>Subject <select id="rule-subject"></select></label>
+            <fieldset id="rule-edit">
+                <label>Destination mode <select id="rule-mode">
+                    <option value="automatic">Automatic detection</option>
+                    <option value="fixed">Always use the same folder</option>
+                    <option value="choices">Choose between specific folders</option>
+                </select></label>
+                <p id="rule-mode-help"></p>
+                <div id="rule-browser" hidden></div>
+                <div id="rule-preview" aria-live="polite"></div>
+                <button type="submit">Save subject rule</button>
+            </fieldset>
+            <p id="rule-status" role="status"></p>
+            <button type="button" id="rule-close">Close</button>
+        </form>
+    </dialog>
+    <dialog id="library-setup" aria-labelledby="library-setup-title">
+        <h2 id="library-setup-title">Initialize SchoolSync</h2>
+        <form id="library-setup-form" method="dialog">
+            <fieldset id="library-layout">
+                <label>School level <input id="library-level-name" required></label>
+                <div id="library-subject-rows"></div>
+                <button id="library-add-subject" type="button">Add subject</button>
+            </fieldset>
+            <p id="library-init-progress" role="status"></p>
+            <button id="library-init-submit" type="submit">Create library</button>
+            <button id="library-init-close" type="button">Close</button>
+        </form>
+    </dialog>
     <div id="library">
         <div id="document-browser">
             <button id="open-document-import" type="button" hidden>Manage imports</button>
@@ -98,6 +135,12 @@
                 <p id="import-configured-read-only" hidden>Read-only mode is selected. Choose Full access in Google Cloud settings to use imports.</p>
                 <button id="grant-import-permissions" type="button">Grant missing permissions</button>
             </div>
+            <p id="library-subject-status" role="status"></p>
+            <p><label for="import-level">School level</label>
+                <select id="import-level" disabled></select>
+                <button id="refresh-library-subjects" type="button" disabled>Refresh subjects</button>
+                <button id="configure-subjects" type="button">Configure subjects</button></p>
+            <p id="destination-status" role="status"></p>
             <fieldset id="import-management-controls" aria-label="Import controls">
                 <label>Unfinished import time range
                     <select id="unfinished-import-range">
@@ -115,8 +158,7 @@
                 <fieldset id="preserved-maintenance" hidden>
                     <legend>Preserved files</legend>
                     <label>Filename <input id="preserved-search" type="search"></label>
-                    <label>Subject <select id="preserved-subject"></select></label>
-                    <label>Sub-subject <select id="preserved-subject-detail"></select></label>
+                    <label>Destination <select id="preserved-destination"></select></label>
                     <button id="select-visible-preserved" type="button">Select visible</button>
                     <button id="check-selected-preserved" type="button">Check selected</button>
                     <button id="check-all-preserved" type="button">Check all</button>
@@ -129,21 +171,17 @@
                     <p id="import-formats">Images, PDF, TXT, MD, RTF, DOC, DOCX, ODT, PPT, PPTX, ODP, XLS, XLSX, ODS and CSV.</p>
                     <p id="import-limits">Maximum 200 MB per file and 500 MB per batch. Files are uploaded unchanged.</p>
                     <p><label for="import-subject">Subject</label>
-                        <select id="import-subject" name="subject" required>
+                        <select id="import-subject" name="subjectSelection" required>
                             <option value="">Select a subject</option>
                         </select></p>
+                    <p id="custom-destination-field" hidden><label>Destination
+                        <select id="custom-destination" name="customDestination" disabled></select></label></p>
                     <p id="import-subject-detail" hidden>
-                        <label for="import-sub-subject">Sub-subject</label>
-                        <select id="import-sub-subject" name="subSubject" disabled>
-                            <option value="">Select a sub-subject</option>
+                        <label for="import-sub-subject">Destination folder</label>
+                        <select id="import-sub-subject" name="automaticDestination" disabled>
+                            <option value="">Select a folder</option>
                         </select>
                     </p>
-                    <p><label for="import-chapter">Chapter (optional)</label>
-                        <input id="import-chapter" name="chapter"></p>
-                    <p><label for="import-document-type">Document type (optional)</label>
-                        <input id="import-document-type" name="documentType"></p>
-                    <p><label for="import-date">Document date (optional)</label>
-                        <input id="import-date" name="documentDate" type="date"></p>
                     <p><label for="import-comments">Comments (optional)</label>
                         <textarea id="import-comments" name="comments"></textarea></p>
                     <button id="submit-document-import" type="submit" disabled>Upload documents</button>

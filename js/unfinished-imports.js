@@ -20,31 +20,7 @@ async function inspectUnfinishedBatch(batch, requestSession, status, previousSca
     status.textContent = "Reading upload plan…";
     const manifest = plan.version && plan.id === previousScan?.plan.id && plan.version === previousScan.plan.version
         ? previousScan.manifest : await loadUploadPlan(plan, requestSession);
-    const specs = new Map();
-    if (manifest.files !== undefined) {
-        if (!Array.isArray(manifest.files) || manifest.files.length !== manifest.fileKeys.length
-            || !manifest.details || !importSubjects.has(manifest.details.subject)
-            || importMetadataKeys.some(
-                // Reject malformed settings before passing them to the shared ticket writer.
-                key => manifest.details[key] !== undefined && manifest.details[key] !== null && typeof manifest.details[key] !== "string"
-            )) {
-            throw new Error("The upload plan contains invalid file details or settings.");
-        }
-        for (const spec of manifest.files) {
-            if (!manifest.fileKeys.includes(spec?.key) || specs.has(spec.key) || typeof spec.name !== "string"
-                || !spec.name || !Number.isSafeInteger(spec.size) || spec.size <= 0 || spec.size > maxImportFileSize
-                || typeof spec.mimeType !== "string" || getImportMimeType({ type: spec.mimeType, name: spec.name }) !== spec.mimeType) {
-                throw new Error("The upload plan contains invalid file details.");
-            }
-            specs.set(spec.key, spec);
-        }
-        if ([...specs.values()].reduce(
-            // Apply the original size limit across both preservation categories.
-            (total, spec) => total + spec.size, 0
-        ) > maxImportBatchSize) {
-            throw new Error("The upload plan exceeds the batch size limit.");
-        }
-    }
+    const specs = readPlannedFiles(manifest);
 
     status.textContent = "Verifying uploaded files and calculating hashes where needed…";
     const expected = new Set(manifest.fileKeys);
@@ -56,7 +32,7 @@ async function inspectUnfinishedBatch(batch, requestSession, status, previousSca
             continue;
         }
         const keepOriginal = file.appProperties?.keepOriginal === "true";
-        const marker = file.appProperties?.fileHash ?? file.appProperties?.photoHash;
+        const marker = file.appProperties?.fileHash;
         const key = importFileKey(marker, keepOriginal);
         if (!expected.has(key) || file.appProperties?.importRole || file.mimeType.startsWith("application/vnd.google-apps.")
             || valid.has(key) || invalid.has(key)) {
@@ -203,6 +179,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     if (state.unexpected) {
         throw new Error("This batch contains unexpected or duplicate items. Review it in Drive.");
     }
+    if (!ticket) await checkDestinationPath(requestSession, manifest.details.destination);
     if (selection?.length) {
         importStatus.textContent = "Calculating hashes for the selected files…";
     }
@@ -211,12 +188,6 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         // Invalid originals also require the exact original selection.
         key => !valid.has(key)
     );
-    if (missing.some(
-        // Do not upload preserved photos from older plans that allowed them.
-        key => key.startsWith("preserved:") && state.specs.has(key) && !canPreserveImportFile(state.specs.get(key).mimeType)
-    )) {
-        throw new Error("This older plan requests a preserved photo. Photos can only be uploaded as regular imports.");
-    }
     const restoring = missing.filter(
         // Only matched originals may be uploaded or replaced.
         key => selected.has(key)
@@ -243,13 +214,6 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         await retireUploadPlan(batchPath, plan, ticket, [...valid.values()], requestSession, {
             // Check the saved settings and registry before the shared cleanup step.
             async verifyBeforeCleanup(saved) {
-                if (manifest.details
-                    && importMetadataKeys.some(
-                        // A stored ticket must agree with the original import settings.
-                        key => (saved[key] ?? null) !== (manifest.details[key] ?? null)
-                    )) {
-                    throw new Error("The ticket settings do not match the unfinished import.");
-                }
                 const originals = new Map([...valid.values()].map(
                     // Confirm the ticket describes the actual original names and types.
                     file => [file.id, file]
@@ -283,10 +247,6 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         });
         return;
     }
-    if (!manifest.details || !state.specs.size) {
-        throw new Error("This older plan has no saved import settings. Use the normal upload form with the original files and settings.");
-    }
-
     const needsRegistry = partial ? restoring.some(key => key.startsWith("preserved:")) : hasPreserved;
     const registry = needsRegistry ? await openPreservedRegistry(requestSession) : null;
     // Keep an existing registry entry intact if its original would need replacement.
@@ -304,7 +264,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
     );
     if (regular.length) {
         const { pendingRegular } = await inspectImportQueue(batchPath.slice(0, -1), regular, null, null,
-            requestSession, null, batch.id);
+            requestSession, batch.id);
         if (pendingRegular.size) {
             throw new Error("Another pending batch already contains a missing regular file. This batch was kept.");
         }
@@ -328,10 +288,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
         return {
             file: selected.get(key), hash: key.replace(/^preserved:/, ""), keepOriginal,
             mimeType: state.specs.get(key).mimeType,
-            alsoImportAsRegular: state.specs.get(key).alsoImportAsRegular ?? (
-                state.specs.has(key.replace(/^preserved:/, ""))
-                    && state.specs.has(importFileKey(key.replace(/^preserved:/, ""), true))
-            )
+            alsoImportAsRegular: state.specs.get(key).alsoImportAsRegular
         };
     });
     const registryFolderId = registry && !registry.file ? registry.folder.id : null;
@@ -367,7 +324,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
                 if (!current || Number(current.size) !== spec.size || current.name !== spec.name
                     || current.mimeType !== spec.mimeType || current.appProperties?.importRole
                     || (current.appProperties?.keepOriginal === "true") !== keepOriginal
-                    || (current.appProperties?.fileHash ?? current.appProperties?.photoHash) !== hash) {
+                    || (current.appProperties?.fileHash) !== hash) {
                     throw new Error("An original changed before finalization. The upload plan was kept.");
                 }
                 const verifiedVersion = valid.get(key)?.version;
@@ -386,7 +343,7 @@ async function finishUnfinishedBatch(state, batchPath, selection, requestSession
 function unfinishedOriginalNames(state) {
     return state.manifest.fileKeys.filter(key => !state.valid.has(key)).map(
         // Prefer the filename from the saved plan.
-        key => state.specs.get(key)?.name ?? state.invalid.get(key)?.name ?? "Original filename unavailable"
+        key => state.specs.get(key).name
     ).join(", ");
 }
 
@@ -438,35 +395,27 @@ function renderUnfinishedBatch(state) {
     title.textContent = batch.name;
     const details = document.createElement("p");
     details.textContent = [
-        manifest.createdAt?.slice?.(0, 10) ?? batch.name.slice(0, 10),
-        manifest.details && importSubjectPath(manifest.details),
+        manifest.createdAt.slice(0, 10),
+        formatImportDestination(manifest.details.destination),
         ticket && "Ticket exists",
         unexpected && "Unexpected or duplicate items"
     ].filter(Boolean).join(" · ");
     const list = document.createElement("ul");
     for (const key of manifest.fileKeys) {
-        const planned = specs.get(key);
-        const file = planned ?? valid.get(key) ?? invalid.get(key);
+        const file = specs.get(key);
         const item = document.createElement("li");
         const status = valid.has(key) ? "Verified" : invalid.has(key) ? "Invalid" : "Missing";
         item.textContent = [
-            file?.name ?? "Original filename unavailable",
-            file?.size != null && `${file.size} bytes`,
+            file.name,
+            `${file.size} bytes`,
             key.startsWith("preserved:") ? "Keep original" : "Regular",
             status
         ].filter(Boolean).join(" · ");
         list.append(item);
     }
     section.append(title, details, list);
-    if (!specs.size) {
-        const message = document.createElement("p");
-        message.textContent = "This older plan may not contain original filenames or settings. Use the normal upload form to retry if needed.";
-        section.append(message);
-    }
-
     const uploadLabel = "Upload missing files";
-    const canRecover = !unexpected && !ticket && specs.size > 0
-        && manifest.fileKeys.some(key => !valid.has(key));
+    const canRecover = !unexpected && !ticket && manifest.fileKeys.some(key => !valid.has(key));
     const inputLabel = document.createElement("label");
     inputLabel.textContent = "Select the missing original files or all the original files. Only missing or invalid files will be uploaded.";
     const input = document.createElement("input");

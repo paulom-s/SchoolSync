@@ -35,6 +35,11 @@
       "template": "__keyword_index.json"
     },
     {
+      "path": "__imports/import_config.json",
+      "template": "import_config.json",
+      "mimeType": "application/json"
+    },
+    {
       "path": "__imports/preserved_files.json",
       "template": "preserved_files.json",
       "mimeType": "application/json"

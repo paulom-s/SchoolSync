@@ -10,35 +10,21 @@ const importSubject = document.getElementById("import-subject");
 const submitImportButton = document.getElementById("submit-document-import");
 const importSubjectDetail = document.getElementById("import-subject-detail");
 const importSubSubject = document.getElementById("import-sub-subject");
-const importSubjects = new Map([
-    [".Ressources", []],
-    ["SP - Maths", []],
-    ["SP - NSI", []],
-    ["SP - Physique-Chimie", ["Physique", "Chimie"]],
-    ["LVA - Anglais", []],
-    ["LVB - Espagnol", []],
-    ["HGE", ["Histoire", "Géographie", "EMC"]],
-    ["Option DNL Physique", []],
-    ["Enseignement scientifique", ["ES - SVT", "ES - Physique-Chimie"]],
-    ["EPS", []],
-    ["Français", []]
-]);
-for (const subject of importSubjects.keys()) {
-    importSubject.add(new Option(subject, subject));
-}
+const importSubjects = new Map();
 
 
 // Reset the dependent selection and require it only for subjects with children.
 function updateImportSubSubjects() {
-    const choices = importSubjects.get(importSubject.value) ?? [];
+    const choices = importSubjects.get(importSubject.value)?.subSubjects ?? [];
     importSubSubject.options.length = 1;
     importSubSubject.value = "";
     importSubjectDetail.hidden = !choices.length;
     importSubSubject.disabled = !choices.length;
     importSubSubject.required = Boolean(choices.length);
     for (const choice of choices) {
-        importSubSubject.add(new Option(choice, choice));
+        importSubSubject.add(new Option(choice.name, choice.id));
     }
+    renderCustomDestination();
 }
 
 importSubject.addEventListener("change", updateImportSubSubjects);
@@ -47,7 +33,7 @@ const importStatus = document.getElementById("photo-import-status");
 const driveApi = "https://www.googleapis.com/drive/v3";
 const driveUploadApi = "https://www.googleapis.com/upload/drive/v3";
 const importQueueFolderName = "__pendings";
-const importFileFields = "id,name,parents,mimeType,appProperties,sha256Checksum";
+const importFileFields = "id,name,parents,mimeType,size,appProperties,sha256Checksum";
 const importDocuments = document.getElementById("import-documents");
 const importFileOptions = document.getElementById("import-file-options");
 
@@ -134,7 +120,7 @@ function resetPhotoImport() {
     document.getElementById("preserved-file-list").replaceChildren();
     document.getElementById("preserved-summary").textContent = "";
     updateImportFileOptions();
-    updateImportSubSubjects();
+    resetLibraryControls();
     submitImportButton.disabled = true;
     importForm.hidden = true;
     documentBrowser.hidden = false;
@@ -368,9 +354,10 @@ function loadImportPicker() {
 // Read the current grant and capability of each setup item independently.
 async function readImportSetup(requestSession) {
     const folder = await findImportFolder(requestSession, true, importAccessStatus);
-    const [queueResult, registryResult] = await Promise.allSettled([
+    const [queueResult, registryResult, destinationResult] = await Promise.allSettled([
         findImportChildFolder(folder.id, importQueueFolderName, requestSession, importAccessStatus),
-        findPreservedRegistry(requestSession, folder, importAccessStatus)
+        findPreservedRegistry(requestSession, folder, importAccessStatus),
+        findDestinationFile(folder, requestSession, importAccessStatus)
     ]);
     if (!isSessionActive(requestSession)) {
         throw new Error("Sign in again to set up Drive import access.");
@@ -394,6 +381,9 @@ async function readImportSetup(requestSession) {
     const items = [folder, queue];
     if (file) {
         items.push({ ...file, name: "preserved_files.json" });
+    }
+    if (destinationResult.status === "fulfilled" && destinationResult.value) {
+        items.push(destinationResult.value);
     }
     // Ask Picker only for missing grants it can provide. Owner permissions require a separate change.
     const writable = items.filter(
@@ -419,7 +409,7 @@ function showImportSetup(setup, feedback = "", announceReady = true) {
     }
     setupImportButton.hidden = !messages.length;
     const status = messages.length ? `Import access is incomplete. ${messages.join(" ")}`
-        : !announceReady ? "" : setup.items.length === 2
+        : !announceReady ? "" : !setup.items.some(item => item.name === "preserved_files.json")
             ? "Drive import access is ready. The preserved files registry will be created when needed."
             : "Drive import access is ready.";
     importAccessStatus.textContent = [feedback, status].filter(Boolean).join(" ");
@@ -458,11 +448,11 @@ async function openImportAuthorization() {
         const picker = google.picker;
         const expectedIds = new Set(setup.pending.map(item => item.id));
         const onlyFolders = setup.pending.every(item => item.mimeType !== "application/json");
-        const onlyRegistry = setup.pending.length === 1 && !onlyFolders;
+        const onlyJson = setup.pending.length === 1 && !onlyFolders;
         const view = new picker.DocsView(onlyFolders ? picker.ViewId.FOLDERS : picker.ViewId.DOCS)
-            .setIncludeFolders(!onlyRegistry)
-            .setSelectFolderEnabled(!onlyRegistry)
-            .setMimeTypes(onlyFolders ? folderMimeType : onlyRegistry ? "application/json" : `${folderMimeType},application/json`)
+            .setIncludeFolders(!onlyJson)
+            .setSelectFolderEnabled(!onlyJson)
+            .setMimeTypes(onlyFolders ? folderMimeType : onlyJson ? "application/json" : `${folderMimeType},application/json`)
             .setFileIds([...expectedIds].join(","));
         const builder = new picker.PickerBuilder()
             .addView(view)
@@ -604,6 +594,27 @@ async function reserveImportIds(destinationId, batchFingerprint, resumedBatchId,
 }
 
 
+// Build a Drive file creation request with optional multipart media.
+function buildDriveFileCreation(record, media, fields) {
+    let url = `${driveApi}/files?fields=${fields}`;
+    let contentType = "application/json";
+    let body = JSON.stringify(record);
+    if (media !== undefined && media !== null) {
+        const boundary = crypto.randomUUID();
+        url = `${driveUploadApi}/files?uploadType=multipart&fields=${fields}`;
+        contentType = `multipart/related; boundary=${boundary}`;
+        body = new Blob([
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n`,
+            `--${boundary}\r\nContent-Type: ${record.mimeType}\r\n\r\n`,
+            media,
+            `\r\n--${boundary}--\r\n`
+        ]);
+    }
+
+    return { url, options: { method: "POST", headers: { "Content-Type": contentType }, body } };
+}
+
+
 // Create a file with its reserved ID, rechecking the parent unless the photo batch was already checked.
 async function createImportFile(parentPath, key, metadata, media, requestSession, { recheckParent = true } = {}) {
     const parentId = parentPath.at(-1).id;
@@ -613,29 +624,12 @@ async function createImportFile(parentPath, key, metadata, media, requestSession
     }
 
     const record = { ...metadata, id, parents: [parentId] };
-    let url = `${driveApi}/files?fields=${importFileFields}`;
-    let contentType = "application/json";
-    let body = JSON.stringify(record);
-    if (media) {
-        const boundary = crypto.randomUUID();
-        url = `${driveUploadApi}/files?uploadType=multipart&fields=${importFileFields}`;
-        contentType = `multipart/related; boundary=${boundary}`;
-        body = new Blob([
-            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n`,
-            `--${boundary}\r\nContent-Type: ${metadata.mimeType}\r\n\r\n`,
-            media,
-            `\r\n--${boundary}--\r\n`
-        ]);
-    }
+    const { url, options } = buildDriveFileCreation(record, media, importFileFields);
 
     if (recheckParent) {
         await checkImportPath(parentPath, requestSession, "canAddChildren");
     }
-    const created = await requestImportDrive(url, requestSession, {
-        method: "POST",
-        headers: { "Content-Type": contentType },
-        body
-    }, 409);
+    const created = await requestImportDrive(url, requestSession, options, 409);
 
     if (created) {
         return created;
@@ -669,7 +663,8 @@ const duplicateFileFields = "id,name,mimeType,size,sha256Checksum,appProperties,
 
 // Ignore internal entries, shortcuts and Drive-native documents without original bytes.
 function isImportComparisonFile(file) {
-    return !file.name.startsWith("__") && !file.name.startsWith(".")
+    const markedOriginal = sha256Pattern.test(file.appProperties?.fileHash ?? "");
+    return (markedOriginal || (!file.name.startsWith("__") && !file.name.startsWith(".")))
         && !file.appProperties?.importRole && !file.mimeType.startsWith("application/vnd.google-apps.");
 }
 
@@ -739,42 +734,48 @@ async function openPreservedRegistry(requestSession) {
 }
 
 
-// Read the version 2 registry and validate its file entries.
+// Require version 3 entries with a verified destination record.
+function parsePreservedRegistry(data) {
+    if (!hasLibraryKeys(data, ["version", "files"]) || data.version !== 3 || !Array.isArray(data.files)) {
+        throw new Error("Unsupported preserved files registry.");
+    }
+    const entries = new Map();
+    const fileIds = new Set();
+    for (const entry of data.files) {
+        if (typeof entry?.sha256 !== "string" || !sha256Pattern.test(entry.sha256)
+            || !isLibraryId(entry.fileId) || !isLibraryId(entry.batchId)
+            || typeof entry.name !== "string" || !entry.name) {
+            throw new Error("The preserved files registry has an invalid entry.");
+        }
+        const { fileId } = entry;
+        const sha256 = entry.sha256.toLowerCase();
+        if (entries.has(sha256) || fileIds.has(fileId)) {
+            throw new Error("The preserved files registry has conflicting entries.");
+        }
+        if (!hasLibraryKeys(entry, ["sha256", "fileId", "batchId", "name", "destination"])
+            || !isImportDestination(entry.destination)) {
+            throw new Error("The preserved files registry has an invalid destination.");
+        }
+        entries.set(sha256, { ...entry, sha256 });
+        fileIds.add(fileId);
+    }
+    return entries;
+}
+
+
+// Read and validate the preserved registry without modifying it.
 async function readPreservedHashes(registry, requestSession) {
     const data = await requestImportDrive(
         `${driveApi}/files/${encodeURIComponent(registry.file.id)}?alt=media`, requestSession
     );
-    if (data?.version !== 2 || !Array.isArray(data.files) || Object.keys(data).length !== 2) {
-        throw new Error("Unsupported preserved files registry. Expected only version 2 and a files array.");
-    }
-    registry.entries = new Map();
-    const fileIds = new Set();
-    for (const entry of data.files) {
-        if (typeof entry?.sha256 !== "string" || !sha256Pattern.test(entry.sha256)
-            || typeof entry.fileId !== "string" || !/^[A-Za-z0-9_-]+$/.test(entry.fileId)
-            || typeof entry.batchId !== "string" || !/^[A-Za-z0-9_-]+$/.test(entry.batchId)
-            || typeof entry.name !== "string" || !entry.name
-            || typeof entry.subject !== "string" || !entry.subject
-            || (entry.subSubject !== null && typeof entry.subSubject !== "string")) {
-            throw new Error("The preserved files registry has an invalid entry.");
-        }
-        const hash = entry.sha256.toLowerCase();
-        if (registry.entries.has(hash) || fileIds.has(entry.fileId)) {
-            throw new Error("The preserved files registry has conflicting entries.");
-        }
-        registry.entries.set(hash, { ...entry, sha256: hash });
-        fileIds.add(entry.fileId);
-    }
+    registry.entries = parsePreservedRegistry(data);
     registry.hashes = new Set(registry.entries.keys());
 }
 
 
-// Serialize only the version and registered files.
+// Write only the current registry format.
 function serializePreservedRegistry(registry) {
-    return JSON.stringify({
-        version: 2,
-        files: [...registry.entries.values()]
-    });
+    return JSON.stringify({ version: 3, files: [...registry.entries.values()] });
 }
 
 
@@ -859,34 +860,35 @@ function importFileKey(hash, keepOriginal) {
 }
 
 
-const importMetadataKeys = ["subject", "subSubject", "chapter", "documentType", "documentDate", "comments"];
-
-
-// Normalize only form metadata, retaining case and internal spacing.
-function normalizeImportMetadata(entries) {
-    const details = {};
-    for (const key of importMetadataKeys) {
-        const value = entries[key]?.replace(/\r\n?/g, "\n").trim().normalize("NFC");
-        if (value) {
-            details[key] = value;
-        }
-    }
-    return details;
+// Capture the sole processing destination and optional normalized comments.
+function makeImportDetails(destination, comments) {
+    return {
+        destination: canonicalImportDestination(destination),
+        comments: comments?.replace(/\r\n?/g, "\n").trim().normalize("NFC") || null
+    };
 }
 
 
-// Emit nulls in saved JSON without changing the existing import fingerprints.
-function serializeImportDetails(details) {
-    return Object.fromEntries(importMetadataKeys.map(
-        // Older plans and fingerprints may omit optional values.
-        key => [key, details[key] ?? null]
-    ));
+// Check that a plan can be finalized using the current ticket format.
+function hasImportDetails(details) {
+    return hasLibraryKeys(details, ["destination", "comments"]) && isImportDestination(details.destination)
+        && (details.comments === null || typeof details.comments === "string");
 }
 
 
-// Keep the full subject path for folder naming and older batch fingerprints.
-function importSubjectPath(details) {
-    return details.subSubject ? `${details.subject} / ${details.subSubject}` : details.subject;
+// Compare the queued processing instructions without depending on JSON key order.
+function sameImportDetails(first, second) {
+    return hasImportDetails(first) && hasImportDetails(second)
+        && sameImportDestination(first.destination, second.destination)
+        && (first.comments ?? null) === (second.comments ?? null);
+}
+
+
+// Bind automatic retries to both the selected bytes and the complete processing destination.
+function fingerprintImport(hashes, details) {
+    return hashImportBytes(new TextEncoder().encode(JSON.stringify({
+        hashes: [...hashes].sort(), details: makeImportDetails(details.destination, details.comments)
+    })));
 }
 
 
@@ -895,7 +897,7 @@ function nextImportFolderName(batches, subject, date = new Date()) {
     const year = String(date.getFullYear()).padStart(4, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
-    const safeSubject = subject.replace(/[\x00-\x1f\x7f/\\]/g, "-").replace(/\s*-\s*/g, "-");
+    const safeSubject = Array.from(subject.replace(/[\x00-\x1f\x7f/\\]/g, "-").replace(/\s*-\s*/g, "-")).slice(0, 160).join("");
     const prefix = `${year}-${month}-${day}_${safeSubject}_`;
     let last = 0;
     for (const { name } of batches) {
@@ -910,24 +912,53 @@ function nextImportFolderName(batches, subject, date = new Date()) {
 }
 
 
-// Read the saved plan and normalize keys from older plans.
+// Require the canonical timestamp emitted by the current writer.
+function isImportTimestamp(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
+        && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
+
+
+// Require a current upload plan before any recovery operation.
 async function loadUploadPlan(file, requestSession) {
     const plan = await requestImportDrive(
         `${driveApi}/files/${encodeURIComponent(file.id)}?alt=media`, requestSession
     );
-    const keys = plan?.fileKeys ?? plan?.sha256;
-    if (!Array.isArray(keys) || !keys.length
+    const keys = plan?.fileKeys;
+    if (!hasLibraryKeys(plan, ["fileKeys", "createdAt", "details", "files"])
+        || !hasImportDetails(plan.details) || !isImportTimestamp(plan.createdAt)
+        || !Array.isArray(keys) || !keys.length
         || keys.some(key => typeof key !== "string" || !sha256Pattern.test(key.replace(/^preserved:/, "")))
         || new Set(keys).size !== keys.length) {
         throw new Error("The interrupted import has an invalid upload plan. Check its Drive folder.");
     }
-    return { ...plan, fileKeys: keys };
+    return plan;
 }
 
 
-// Read only the expected keys for existing automatic recovery.
-async function readUploadPlan(file, requestSession) {
-    return (await loadUploadPlan(file, requestSession)).fileKeys;
+// Verify original file details before recovery relies on a saved upload plan.
+function readPlannedFiles(manifest) {
+    if (!Array.isArray(manifest.files) || manifest.files.length !== manifest.fileKeys.length) {
+        throw new Error("The upload plan has missing or invalid file details.");
+    }
+    const keys = new Set(manifest.fileKeys);
+    const specs = new Map();
+    let total = 0;
+    for (const spec of manifest.files) {
+        if (!hasLibraryKeys(spec, ["key", "name", "size", "mimeType", "keepOriginal", "alsoImportAsRegular"])
+            || !keys.delete(spec.key) || typeof spec.name !== "string" || !spec.name
+            || !Number.isSafeInteger(spec.size) || spec.size <= 0 || spec.size > maxImportFileSize
+            || spec.keepOriginal !== spec.key.startsWith("preserved:")
+            || typeof spec.alsoImportAsRegular !== "boolean"
+            || (spec.keepOriginal && !canPreserveImportFile(spec.mimeType))
+            || typeof spec.mimeType !== "string" || getImportMimeType({ type: spec.mimeType, name: spec.name }) !== spec.mimeType) {
+            throw new Error("The upload plan contains invalid file details.");
+        }
+        total += spec.size;
+        specs.set(spec.key, spec);
+    }
+    if (total > maxImportBatchSize) throw new Error("The upload plan exceeds the batch size limit.");
+    return specs;
 }
 
 
@@ -950,12 +981,21 @@ async function retireUploadPlan(batchPath, plan, ticket, originals, requestSessi
         checkImportItem(planItem, batch.id, requestSession),
         checkImportItem(ticketItem, batch.id, requestSession)
     ]);
-    const [planKeys, saved] = await Promise.all([
-        readUploadPlan(plan, requestSession),
+    const [manifest, saved] = await Promise.all([
+        loadUploadPlan(plan, requestSession),
         requestImportDrive(`${driveApi}/files/${encodeURIComponent(ticket.id)}?alt=media`, requestSession)
     ]);
-    const expected = new Set(planKeys);
-    if (saved?.importId !== batch.id || !Array.isArray(saved.files) || saved.files.length !== expected.size) {
+    const plannedFiles = readPlannedFiles(manifest);
+    const expected = new Set(manifest.fileKeys);
+    const regularHashes = manifest.fileKeys.filter(
+        // Preserved hashes never appear in the ticket checksum.
+        key => !key.startsWith("preserved:")
+    ).sort();
+    const checksum = regularHashes.length ? await hashImportBytes(new TextEncoder().encode(regularHashes.join("\n"))) : undefined;
+    if (!hasLibraryKeys(saved, ["importId", "batchFingerprint", "hashAlgorithm", "createdAt", "destination", "comments", "files",
+        ...(checksum === undefined ? [] : ["contentHash"])]) || !isImportTimestamp(saved.createdAt)
+        || saved.contentHash !== checksum || !sameImportDetails(manifest.details, saved && { destination: saved.destination, comments: saved.comments }) || saved.batchFingerprint !== batch.appProperties?.importHash
+        || saved.hashAlgorithm !== "SHA-256" || saved?.importId !== batch.id || !Array.isArray(saved.files) || saved.files.length !== expected.size) {
         throw new Error("The saved import metadata could not be verified. The upload plan was kept.");
     }
     const originalsById = new Map(originals.map(
@@ -965,11 +1005,17 @@ async function retireUploadPlan(batchPath, plan, ticket, originals, requestSessi
     for (const entry of saved.files) {
         const original = originalsById.get(entry?.fileId);
         const hash = original?.sha256Checksum?.toLowerCase()
-            ?? original?.appProperties?.fileHash ?? original?.appProperties?.photoHash;
+            ?? original?.appProperties?.fileHash;
         const keepOriginal = original?.appProperties?.keepOriginal === "true";
-        if (!hash || (entry.keepOriginal === true) !== keepOriginal
+        const key = importFileKey(hash, keepOriginal);
+        const spec = plannedFiles.get(key);
+        if (!hasLibraryKeys(entry, ["fileId", "name", "mimeType", "keepOriginal", "alsoImportAsRegular",
+            ...(keepOriginal ? [] : ["contentHash"])]) || !hash || !spec || entry.name !== original.name || entry.mimeType !== original.mimeType
+            || entry.name !== spec.name || entry.mimeType !== spec.mimeType || Number(original.size) !== spec.size
+            || entry.keepOriginal !== keepOriginal
+            || entry.alsoImportAsRegular !== spec.alsoImportAsRegular
             || (keepOriginal ? entry.contentHash !== undefined : entry.contentHash !== hash)
-            || !expected.delete(importFileKey(hash, keepOriginal))) {
+            || !expected.delete(key)) {
             throw new Error("The saved import metadata could not be verified. The upload plan was kept.");
         }
     }
@@ -994,7 +1040,7 @@ async function retireUploadPlan(batchPath, plan, ticket, originals, requestSessi
 
 
 // Locate an unfinished batch and inventory file hashes across the pending queue.
-async function inspectImportQueue(queuePath, documents, contentHash, batchFingerprint, requestSession, previousFingerprint = null, excludedBatchId = null) {
+async function inspectImportQueue(queuePath, documents, details, batchFingerprint, requestSession, excludedBatchId = null) {
     const destination = queuePath.at(-1).id;
     const batches = await findImportFiles(
         `'${destination}' in parents and mimeType = '${folderMimeType}'`,
@@ -1016,8 +1062,7 @@ async function inspectImportQueue(queuePath, documents, contentHash, batchFinger
             continue;
         }
         const importHash = batch.appProperties?.importHash;
-        const eligibleForResume = !excludedBatchId && (importHash === batchFingerprint
-            || (contentHash && importHash === contentHash) || (previousFingerprint && importHash === previousFingerprint));
+        const eligibleForResume = Boolean(batchFingerprint && !excludedBatchId && importHash === batchFingerprint);
         if (!eligibleForResume && !regularHashes.size) {
             continue;
         }
@@ -1031,10 +1076,22 @@ async function inspectImportQueue(queuePath, documents, contentHash, batchFinger
         if (matching && resume) {
             throw new Error("More than one unfinished batch matches these files. Check the import queue before retrying.");
         }
-        const expected = plan && matching ? await readUploadPlan(plan, requestSession) : null;
+        const manifest = plan && matching ? await loadUploadPlan(plan, requestSession) : null;
+        if (manifest && !sameImportDetails(manifest.details, details)) {
+            throw new Error("The unfinished import uses different processing settings. Review it in Check unfinished imports.");
+        }
+        const expected = manifest?.fileKeys ?? null;
+        const expectedKeys = expected && new Set(expected);
+        const plannedFiles = manifest ? readPlannedFiles(manifest) : new Map();
+        if (matching && !plan && files.length) {
+            throw new Error("The matching batch contains files without an upload plan. Review Check unfinished imports.");
+        }
         const found = new Map();
         for (const file of files) {
             if (!isImportComparisonFile(file)) {
+                if (matching && file !== plan) {
+                    throw new Error("The matching batch contains unexpected items. Review Check unfinished imports.");
+                }
                 continue;
             }
             const keepOriginal = file.appProperties?.keepOriginal === "true";
@@ -1043,14 +1100,19 @@ async function inspectImportQueue(queuePath, documents, contentHash, batchFinger
             }
             const hash = await findMatchingFileHash(file, matching ? allHashes : regularHashes,
                 matching ? allSizes : regularSizes, requestSession);
-            if (hash) {
-                found.set(importFileKey(hash, keepOriginal), file);
+            const key = importFileKey(hash, keepOriginal);
+            const planned = plannedFiles.get(key);
+            if (matching && (!hash || !expectedKeys?.has(key) || found.has(key)
+                || file.appProperties?.fileHash !== hash || !planned
+                || file.name !== planned.name || file.mimeType !== planned.mimeType || Number(file.size) !== planned.size)) {
+                throw new Error("The matching batch contains unexpected or changed originals. Review Check unfinished imports.");
             }
+            if (hash) found.set(key, file);
         }
         if (matching) {
             resume = batch;
             resumeFiles = found;
-            resumePlan = expected;
+            resumePlan = manifest;
             resumePlanFile = plan;
         } else {
             for (const hash of found.keys()) {
@@ -1063,13 +1125,13 @@ async function inspectImportQueue(queuePath, documents, contentHash, batchFinger
 
 
 // Skip queued files and publish one ticket for the files owned by this batch.
-async function uploadDocumentImport(queuePath, documents, selectedCount, details, contentHash, batchFingerprint, requestSession, previousFingerprint = null) {
+async function uploadDocumentImport(queuePath, documents, selectedCount, details, batchFingerprint, requestSession) {
     const { batches, resume, resumeFiles, resumePlan, resumePlanFile, pendingRegular } = await inspectImportQueue(
-        queuePath, documents, contentHash, batchFingerprint, requestSession, previousFingerprint
+        queuePath, documents, details, batchFingerprint, requestSession
     );
     const registry = documents.some(document => document.keepOriginal)
         ? await openPreservedRegistry(requestSession) : null;
-    const expected = resumePlan && new Set(resumePlan);
+    const expected = resumePlan && new Set(resumePlan.fileKeys);
     const remaining = documents.filter(
         // A previous upload in this batch can be finalized even if its hash is already registered.
         ({ hash, keepOriginal }) => {
@@ -1078,6 +1140,15 @@ async function uploadDocumentImport(queuePath, documents, selectedCount, details
                 || (keepOriginal ? !registry.hashes.has(hash) : !pendingRegular.has(hash)));
         }
     );
+    if (resumePlan && resumePlan.files.some(
+        // Missing files must keep the original planned names and types.
+        spec => !resumeFiles.has(spec.key) && !remaining.some(
+            document => importFileKey(document.hash, document.keepOriginal) === spec.key
+                && document.file.name === spec.name && document.mimeType === spec.mimeType && document.file.size === spec.size
+        )
+    )) {
+        throw new Error("The original file details changed. Use Check unfinished imports to restore matching bytes.");
+    }
     if (expected && remaining.length !== expected.size) {
         throw new Error("The interrupted batch has missing files or duplicates elsewhere in Drive. Check the original selection and pending folder before retrying.");
     }
@@ -1104,7 +1175,7 @@ async function uploadDocumentImport(queuePath, documents, selectedCount, details
     await reserveImportIds(queuePath.at(-1).id, batchFingerprint, resume?.id, childKeys, registryFolderId, requestSession);
 
     const bundle = resume ?? await createImportFile(queuePath, batchFingerprint, {
-        name: nextImportFolderName(batches, importSubjectPath(details)),
+        name: nextImportFolderName(batches, formatImportDestination(details.destination)),
         mimeType: folderMimeType,
         appProperties: { importHash: batchFingerprint }
     }, null, requestSession);
@@ -1119,21 +1190,20 @@ async function uploadDocumentImport(queuePath, documents, selectedCount, details
         }, new Blob([JSON.stringify({
             // Keep the intended set separate from the final processing ticket.
             fileKeys: remaining.map(({ hash, keepOriginal }) => importFileKey(hash, keepOriginal)).sort(),
-            // Recognize the full original selection, including already skipped duplicates.
-            selectionHashes: [...new Set(documents.map(({ hash }) => hash))].sort(),
             createdAt: new Date().toISOString(),
-            details: serializeImportDetails(details),
+            details: makeImportDetails(details.destination, details.comments),
             files: remaining.map(
                 // Record the original selection so a manual resume can restore it exactly.
                 ({ file, hash, keepOriginal, mimeType, alsoImportAsRegular }) => ({
                     key: importFileKey(hash, keepOriginal), name: file.name, size: file.size, mimeType,
-                    keepOriginal, alsoImportAsRegular: alsoImportAsRegular ?? false
+                    keepOriginal, alsoImportAsRegular
                 })
             )
         })]), requestSession);
         if (plan.recovered) {
-            const saved = await readUploadPlan(plan, requestSession);
-            if (saved.length !== remaining.length || !remaining.every(({ hash, keepOriginal }) => saved.includes(importFileKey(hash, keepOriginal)))) {
+            const saved = await loadUploadPlan(plan, requestSession);
+            if (!sameImportDetails(saved.details, details) || saved.fileKeys.length !== remaining.length
+                || !remaining.every(({ hash, keepOriginal }) => saved.fileKeys.includes(importFileKey(hash, keepOriginal)))) {
                 throw new Error("The interrupted import has a different expected file set. Try again with the original selection.");
             }
         }
@@ -1161,7 +1231,7 @@ async function restoreImportOriginals(batchPath, remaining, resumeFiles, registr
                 mimeType,
                 appProperties: keepOriginal ? { fileHash: hash, keepOriginal: "true" } : { fileHash: hash }
             }, file, requestSession, { recheckParent: !mimeType.startsWith("image/") });
-        if (!original.id || (original.sha256Checksum?.toLowerCase() ?? original.appProperties?.fileHash ?? original.appProperties?.photoHash) !== hash) {
+        if (!original.id || (original.sha256Checksum?.toLowerCase() ?? original.appProperties?.fileHash) !== hash) {
             throw new Error("Drive did not confirm an expected file. Retry with the same files.");
         }
         if (keepOriginal) {
@@ -1170,13 +1240,13 @@ async function restoreImportOriginals(batchPath, remaining, resumeFiles, registr
             }
             await recordPreservedFile(registry, {
                 sha256: hash, fileId: original.id, batchId: bundle.id, name: original.name,
-                subject: details.subject, subSubject: details.subSubject ?? null
+                destination: details.destination
             }, requestSession);
         }
         confirmedFiles.push(original);
         originals.push({
             fileId: original.id, name: original.name, mimeType: original.mimeType,
-            keepOriginal, alsoImportAsRegular: alsoImportAsRegular ?? false,
+            keepOriginal, alsoImportAsRegular,
             ...(!keepOriginal && { contentHash: hash })
         });
     }
@@ -1208,7 +1278,7 @@ async function completeImportBatch(batchPath, plan, remaining, resumeFiles, regi
         batchFingerprint,
         hashAlgorithm: "SHA-256",
         createdAt: new Date().toISOString(),
-        ...serializeImportDetails(details),
+        ...makeImportDetails(details.destination, details.comments),
         files: originals
     };
     const savedTicket = await createImportFile(batchPath, "ticket", {
@@ -1296,6 +1366,10 @@ importForm.addEventListener("submit", async event => {
         return;
     }
     const formData = new FormData(importForm);
+    const subject = importSubjects.get(formData.get("subjectSelection"));
+    const displayedRule = visibleDestinationRule(requestSession, subject);
+    const selectedLevel = requestSession.libraryCatalog?.levels.find(item => item.id === importLevel.value);
+    const level = selectedLevel && { id: selectedLevel.id, name: selectedLevel.name };
     const preservedIndexes = new Set(formData.getAll("keepOriginal"));
     const regularCopies = new Set(formData.getAll("alsoRegular"));
     const files = formData.getAll("documents").flatMap((file, index) => {
@@ -1347,34 +1421,6 @@ importForm.addEventListener("submit", async event => {
                 filesByHash.set(key, { file, hash, mimeType, keepOriginal, alsoImportAsRegular });
             }
         }
-        const hashes = [...filesByHash.keys()].sort();
-        const hasPreserved = [...filesByHash.values()].some(document => document.keepOriginal);
-        const contentHash = hasPreserved ? null : await hashImportBytes(new TextEncoder().encode(hashes.join("\n")));
-        const subject = formData.get("subject");
-        const choices = importSubjects.get(subject);
-        if (!choices) {
-            throw new Error("Select a subject folder before uploading.");
-        }
-        const subSubject = formData.get("subSubject");
-        if (choices.length && !choices.includes(subSubject)) {
-            throw new Error("Select a sub-subject before uploading.");
-        }
-        const details = normalizeImportMetadata({
-            ...Object.fromEntries(formData), subject, subSubject: choices.length ? subSubject : undefined
-        });
-        const batchFingerprint = await hashImportBytes(
-            new TextEncoder().encode(JSON.stringify({ hashes, details }))
-        );
-        let previousFingerprint = null;
-        if (details.subSubject && !hasPreserved) {
-            const previousDetails = normalizeImportMetadata({
-                ...details, subject: importSubjectPath(details), subSubject: undefined
-            });
-            previousFingerprint = await hashImportBytes(
-                new TextEncoder().encode(JSON.stringify({ hashes, details: previousDetails }))
-            );
-        }
-
         const message = await navigator.locks.request(
             `document-import-queue-${requestSession.rootFolderId}`,
             { signal: requestSession.controller.signal },
@@ -1383,7 +1429,11 @@ importForm.addEventListener("submit", async event => {
                 if (await findImportDestination(requestSession) !== queuePath.at(-1).id) {
                     throw new Error("The import destination changed. Try uploading again.");
                 }
-                return uploadDocumentImport(queuePath, [...filesByHash.values()], files.length, details, contentHash, batchFingerprint, requestSession, previousFingerprint);
+                const destination = await resolveImportDestination(requestSession, level, subject,
+                    formData.get("automaticDestination"), formData.get("customDestination"), displayedRule);
+                const details = makeImportDetails(destination, formData.get("comments"));
+                const batchFingerprint = await fingerprintImport(filesByHash.keys(), details);
+                return uploadDocumentImport(queuePath, [...filesByHash.values()], files.length, details, batchFingerprint, requestSession);
             }
         );
         if (isSessionActive(requestSession)) {

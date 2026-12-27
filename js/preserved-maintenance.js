@@ -1,7 +1,6 @@
 const preservedMaintenance = document.getElementById("preserved-maintenance");
 const preservedSearch = document.getElementById("preserved-search");
-const preservedSubject = document.getElementById("preserved-subject");
-const preservedSubjectDetail = document.getElementById("preserved-subject-detail");
+const preservedDestination = document.getElementById("preserved-destination");
 const preservedFileList = document.getElementById("preserved-file-list");
 const preservedSummary = document.getElementById("preserved-summary");
 const checkSelectedPreserved = document.getElementById("check-selected-preserved");
@@ -22,13 +21,18 @@ function setPreservedFilter(select, values) {
 }
 
 
-// Find visible entries locally using the saved subject and sub-subject.
+// Display the registered destination without reading Drive.
+function preservedLocation(entry) {
+    return formatImportDestination(entry.destination);
+}
+
+
+// Filter by filename and the recorded destination without querying Drive.
 function visiblePreservedEntries(state) {
     const search = preservedSearch.value.trim().toLocaleLowerCase();
     return [...state.registry.entries.values()].filter(
-        // Case-insensitive filename search needs no Drive request.
-        entry => (!preservedSubject.value || entry.subject === preservedSubject.value)
-            && (!preservedSubjectDetail.value || (entry.subSubject ?? "-") === preservedSubjectDetail.value)
+        // A stored destination remains available even if folders were renamed.
+        entry => (!preservedDestination.value || preservedLocation(entry) === preservedDestination.value)
             && entry.name.toLocaleLowerCase().includes(search)
     );
 }
@@ -37,14 +41,7 @@ function visiblePreservedEntries(state) {
 // Render registry rows as text and retain selection across filter changes.
 function renderPreservedMaintenance(state) {
     const entries = [...state.registry.entries.values()];
-    setPreservedFilter(preservedSubject, entries.map(
-        // Use the original import subject even after a Drive move.
-        entry => entry.subject
-    ));
-    setPreservedFilter(preservedSubjectDetail, entries.filter(
-        // Show only sub-subjects available under the selected subject.
-        entry => !preservedSubject.value || entry.subject === preservedSubject.value
-    ).map(entry => entry.subSubject));
+    setPreservedFilter(preservedDestination, entries.map(preservedLocation));
     preservedFileList.replaceChildren();
     for (const entry of visiblePreservedEntries(state)) {
         const row = document.createElement("li");
@@ -61,7 +58,7 @@ function renderPreservedMaintenance(state) {
             }
             checkSelectedPreserved.disabled = !state.selected.size;
         });
-        label.append(checkbox, ` ${entry.name} · ${entry.subject}${entry.subSubject ? ` / ${entry.subSubject}` : ""}`);
+        label.append(checkbox, ` ${entry.name} · ${preservedLocation(entry)}`);
         row.append(label);
         preservedFileList.append(row);
     }
@@ -154,8 +151,7 @@ document.getElementById("check-preserved-files").addEventListener("click", () =>
         const state = { registry, version, selected: new Set() };
         requestSession.preservedMaintenance = state;
         preservedSearch.value = "";
-        preservedSubject.value = "";
-        preservedSubjectDetail.value = "";
+        preservedDestination.value = "";
         preservedMaintenance.hidden = false;
         preservedSummary.textContent = registry.entries.size
             ? `Registered files: ${registry.entries.size}.`
@@ -164,7 +160,7 @@ document.getElementById("check-preserved-files").addEventListener("click", () =>
     }, preservedSummary, "Loading preserved_files.json...");
 });
 
-for (const filter of [preservedSearch, preservedSubject, preservedSubjectDetail]) {
+for (const filter of [preservedSearch, preservedDestination]) {
     // Update the visible list without querying Drive.
     filter.addEventListener("input", () => {
         const state = session?.preservedMaintenance;
