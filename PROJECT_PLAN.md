@@ -1,4 +1,4 @@
-# SchoolSync — Project plan (V3.1)
+# SchoolSync — Project plan (V3.2)
 
 ## Purpose
 A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. Access is currently restricted to authorized OAuth test users. Public distribution is planned through individual Google Cloud configuration and private Drive libraries.
