@@ -4,7 +4,7 @@ A personal school library in Google Drive, with a browser-based document reader,
 
 **[Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
-> **Closed beta — not production-ready.** Use a dedicated test account without sensitive files, keep backups and avoid concurrent writes from different devices. Real-Drive initialization and final security checks are still pending.
+> **Closed beta — invited testers only; not production-ready.** Use a dedicated test account without sensitive files, keep backups and avoid concurrent writes from different devices. Real-Drive initialization and final security checks are still pending.
 
 ## Features
 
@@ -64,15 +64,22 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.
-- [ ] Google Cloud setup guide published; validate it on a second independent project.
+- [x] Google Cloud setup guide published and linked from the site.
+- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [x] Explicit Google access revocation implemented.
-- [ ] Final security audit before public release.
+- [ ] Final security audit before public release, including dependency advisories, Git history, key rotation and Cloud restrictions.
+- [ ] Validate the AI assistant skill and scheduled import processing.
+- [ ] Review licensing, privacy information and Google API policies before public release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
 - [ ] Manual validation of initialization and current import formats.
 
+
+## Beta testing
+
+Invited testers should use their own Google Cloud project and a dedicated Google account. Test initialization, document imports, planner edits and recovery on desktop and mobile. Report reproducible issues without including school documents, credentials or private Drive identifiers. Public release remains pending the checks above.
 
 ## Local development
 

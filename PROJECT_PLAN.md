@@ -180,9 +180,12 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.
-- [ ] Google Cloud setup guide published; validate it on a second independent project.
+- [x] Google Cloud setup guide published and linked from the site.
+- [ ] Validate the setup guide on a second independent Google Cloud project.
 - [x] Explicit Google access revocation implemented.
-- [ ] Final security audit before public release.
+- [ ] Final security audit before public release, including dependency advisories, Git history, key rotation and Cloud restrictions.
+- [ ] Validate the AI assistant skill and scheduled import processing.
+- [ ] Review licensing, privacy information and Google API policies before public release.
 - [x] Authorization and import validation.
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
