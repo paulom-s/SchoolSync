@@ -356,9 +356,19 @@ async function buildInitializationPlan(manifest, layout) {
         const template = templates.get(file.template);
         if (file.mimeType === "application/json") {
             try {
-                JSON.parse(template);
+                const value = JSON.parse(template);
+                const workspaceTypes = {
+                    "preferences.json": "global",
+                    "workspace_preferences.json": "preferences",
+                    "timetable.json": "timetable",
+                    "tasks.json": "tasks"
+                };
+                if (Object.hasOwn(workspaceTypes, file.template)
+                    && !validWorkspace(workspaceTypes[file.template], value)) {
+                    throw new Error("Invalid workspace template schema.");
+                }
             } catch {
-                throw new Error(`The library template “${file.template}” is not valid JSON.`);
+                throw new Error(`The library template “${file.template}” has invalid JSON or an unsupported schema.`);
             }
         }
         plan.push({ path: file.path, name, parent, mimeType: file.mimeType, generator: file.generator, template });
@@ -525,6 +535,7 @@ async function createInitializationItem(item, parentId, operation, content, requ
     const metadata = { id: item.id, name: item.name, mimeType: item.mimeType,
         appProperties: { schoolSyncInit: operation } };
     if (item.path === "") {
+        // Omitting parents for a new root places it directly in My Drive.
         metadata.appProperties.schoolSyncState = "pending";
         metadata.properties = { ...libraryMarker, schoolSyncState: "pending" };
     } else {
