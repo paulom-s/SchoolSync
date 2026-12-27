@@ -19,7 +19,8 @@ async function loadLibraryManifest() {
             }
         );
         const manifest = await libraryManifestPromise;
-        if (manifest.version !== 2 || manifest.root !== "SchoolSync") {
+        if (manifest.version !== 2 || manifest.root !== "SchoolSync"
+            || manifest.rootProperties?.schoolSyncLibrary !== libraryMarker.schoolSyncLibrary) {
             throw new Error("The SchoolSync library template has an unsupported format.");
         }
         return manifest;

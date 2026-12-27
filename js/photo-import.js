@@ -322,10 +322,14 @@ async function checkImportItem(expected, parentId, requestSession) {
 
 // Verify every link to the active root and require the target's current mutation permission.
 async function checkImportPath(path, requestSession, capability) {
-    const items = [{ id: requestSession.rootFolderId, name: "SchoolSync", mimeType: folderMimeType }, ...path];
-    const checked = await Promise.all(items.map(
+    const roots = await listSchoolSyncRoots(requestSession, requestSession.importProgressStatus ?? importStatus);
+    if (roots?.length !== 1 || roots[0].id !== requestSession.rootFolderId
+        || roots[0].properties.schoolSyncState !== "complete" || !path.length) {
+        throw new Error("The marked SchoolSync library moved, changed or is ambiguous. Sign in again.");
+    }
+    const checked = await Promise.all(path.map(
         // Check the whole path against its expected IDs without using previously read permissions.
-        (item, index) => checkImportItem(item, items[index - 1]?.id, requestSession)
+        (item, index) => checkImportItem(item, index ? path[index - 1].id : roots[0].id, requestSession)
     ));
     const target = checked.at(-1);
     if (capability && (!requestSession.canUpload || !target.isAppAuthorized || !target.capabilities?.[capability])) {

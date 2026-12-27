@@ -779,10 +779,25 @@ async function listDriveFiles(query, fileFields, requestSession = session, signa
 }
 
 
-// List all visible, non-trashed SchoolSync root candidates.
+// Public metadata identifies the library across OAuth projects without depending on its display name.
+const libraryMarker = Object.freeze({ schoolSyncLibrary: "paulom-s.github.io/SchoolSync/" });
+
+// Validate a marked folder and its public setup state.
+function isMarkedLibraryRoot(item) {
+    return Boolean(item && isLibraryId(item.id) && item.mimeType === folderMimeType && item.trashed === false
+        && item.parents?.length === 1 && item.properties?.schoolSyncLibrary === libraryMarker.schoolSyncLibrary
+        && ["pending", "complete"].includes(item.properties.schoolSyncState));
+}
+
+// Search only direct My Drive children; an unrelated folder with the same name is not a library.
 async function listSchoolSyncRoots(requestSession, status) {
-    const query = `name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`;
-    return listDriveFiles(query, "id,name,appProperties", requestSession, undefined, status);
+    const query = `'root' in parents and mimeType = '${folderMimeType}' and trashed = false and properties has { key='schoolSyncLibrary' and value='${libraryMarker.schoolSyncLibrary}' }`;
+    const items = await listDriveFiles(query, initializationFields, requestSession, undefined, status);
+    if (!items || items.some(item => !isMarkedLibraryRoot(item))) {
+        if (items) (status ?? librarySetupStatus).textContent = "Invalid SchoolSync library metadata. No changes were made.";
+        return null;
+    }
+    return items;
 }
 
 
@@ -794,11 +809,11 @@ async function findSchoolSyncFolder(reopenImports) {
         return;
     }
     if (folders.length > 1) {
-        librarySetupStatus.textContent = "More than one SchoolSync folder was found in Google Drive.";
+        librarySetupStatus.textContent = "More than one marked SchoolSync library was found in My Drive.";
         return;
     }
     const root = folders[0];
-    if (!root || root.appProperties?.schoolSyncState === "pending") {
+    if (!root || root.properties.schoolSyncState === "pending") {
         await offerLibraryInitialization(requestSession, root);
         return;
     }

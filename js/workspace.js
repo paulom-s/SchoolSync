@@ -84,11 +84,12 @@ async function workspaceChild(owner, parent, name, mimeType) {
 async function workspaceRoot(owner) {
     if (!owner.canUpload || !isSessionActive(owner)) throw new Error("Full access required.");
     const roots = await listSchoolSyncRoots(owner, syncStatus);
-    if (roots?.length !== 1 || roots[0].id !== owner.rootFolderId || roots[0].appProperties?.schoolSyncState === "pending") {
+    if (roots?.length !== 1 || roots[0].id !== owner.rootFolderId || roots[0].properties.schoolSyncState !== "complete") {
         throw new Error(conflictMessage);
     }
     const root = await readDrive(`${driveApi}/files/${owner.rootFolderId}?fields=${initializationFields}`, owner, "json", "Cannot verify library");
-    if (root?.id !== owner.rootFolderId || root.trashed || root.name !== "SchoolSync" || root.mimeType !== folderMimeType) {
+    if (root?.id !== owner.rootFolderId || !isMarkedLibraryRoot(root)
+        || root.properties.schoolSyncState !== "complete" || root.parents[0] !== roots[0].parents[0]) {
         throw new Error(conflictMessage);
     }
     return root;

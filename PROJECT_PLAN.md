@@ -14,7 +14,7 @@ A personal school library for browsing, importing, organizing and searching cour
 ## Features and roadmap
 
 ### 1. Library and authentication
-- Sign in with Google and locate the SchoolSync root folder.
+- Sign in with Google and locate exactly one marked direct child folder of My Drive. Root identity uses public Drive properties `schoolSyncLibrary: "paulom-s.github.io/SchoolSync/"` and `schoolSyncState: "pending" | "complete"`, independent of the display name and OAuth project. Reject malformed or duplicate marked roots; do not open pending roots except through verified local recovery. Restrict root discovery and mutation checks to My Drive’s direct children.
 - Browse folders, navigate back and open PDF files.
 - Improve navigation with the current path, sorting and Drive pagination.
 - Remember the authorization preference and handle token expiration with manual sign-in.
@@ -94,7 +94,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Reuse the existing `__imports/__pendings` folder and its contents when present.
 - Add an “Initialize SchoolSync” button for users without a library. Create the root folder and its required descendants and generic documents directly in the connected user's Drive using the existing OAuth scopes. No public Drive template or access to another user's Drive is required.
 - Replace `{{STRUCTURAL_INDEX_URL}}` and `{{KEYWORD_INDEX_URL}}` in newly created templates with verified direct Drive file URLs. Populate the structural index from verified folders and initialize the keyword index empty. Never publish personal IDs or overwrite existing instructions or indexes.
-- Detect existing libraries before creation. Do not overwrite existing files or create duplicate folders; support safe retries after interrupted initialization and verify the completed structure before opening the library.
+- Detect existing marked libraries before creation. An unrelated unmarked folder named SchoolSync does not prevent initialization. Add the public marker and pending state when creating the root, and mark it complete only after verifying all planned items and contents. Keep private initialization operation markers for local recovery. Before use, explicitly link a current-format unmarked SchoolSync folder directly in My Drive through Picker: validate its global system and queue structure, current preferences, edit grant and uniqueness; confirm the metadata-only write and read it back. Never automatically adopt folders by name. Do not overwrite existing files; support safe retries after interrupted initialization and verify the completed structure before opening the library. A marked library may be renamed, but must remain directly in My Drive. Independent-device setup/linking still has a concurrency window.
 - Store a local recovery record keyed by verified account and OAuth client. Reserve Drive IDs before creating files and match the operation marker, ID, MIME type and parent before reusing a setup item. Keep all existing content intact and block setup on conflicts. Keep template bytes in new local recovery records so content-only template changes do not break a retry. Use a same-profile Web Lock and verify the completed folder tree and template bytes before marking the root complete. Resume using the original browser profile and OAuth client. Simultaneous initialization from independent devices or profiles is unsupported.
 - Generate a flat structural index in hierarchy order with `label`, `depth` and `url`. Use depth 0 for levels and subjects and depth 1 for direct subject children. Create the empty keyword index first, then the structural index, then the instructions that link to both.
 - Cache subject and child folder IDs and names by authenticated account, root ID and level ID. Seed the cache from verified initialization folders. Rebuild invalid caches from Drive. Discover only direct child folders and offer manual refresh. Cache data has no role in Drive authorization.
@@ -176,7 +176,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
 - [x] Import workspace selection, confirmed-file progress and preview fallback actions.
 - [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [ ] Validate workspace setup, conditional writes and account isolation on real Drive.
+- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.

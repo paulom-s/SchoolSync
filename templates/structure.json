@@ -1,6 +1,9 @@
 {
   "version": 2,
   "root": "SchoolSync",
+  "rootProperties": {
+    "schoolSyncLibrary": "paulom-s.github.io/SchoolSync/"
+  },
   "dynamic": {
     "subject": {
       "nameSource": "user",

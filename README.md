@@ -44,7 +44,7 @@ The eye buttons reveal individual fields until you hide them or reopen settings.
 
 Select **Sign in with Google** to choose an authorized Google account. SchoolSync shows its authorization notice on first use, after revocation and when you request missing permissions. It skips the notice for routine sign-in when authorization is remembered in this browser. Access tokens stay in memory. Read-only mode allows browsing and PDF viewing, with import controls disabled until write permission is granted.
 
-If Drive has no SchoolSync library, sign in with both Drive permissions and choose **Initialize SchoolSync**. Enter your own school level and subjects, with one optional sub-subject per line. If setup is interrupted, sign in again and resume using the same browser profile and OAuth client.
+SchoolSync identifies a unique library in My Drive by public custom folder metadata, not by its display name. Unrelated folders named SchoolSync are ignored. If you already have an unmarked library named SchoolSync directly in My Drive, sign in with both Drive permissions, choose **Link existing library**, select the correct folder in Google Picker and confirm. Only identification metadata is added; the folder and its contents remain unchanged. Do not initialize a second library. If Drive has no library, sign in with both Drive permissions and choose **Initialize SchoolSync**. Enter your own school level and subjects, with one optional sub-subject per line. If setup is interrupted, sign in again and resume using the same browser profile and OAuth client.
 
 ### Workspace setup
 
@@ -83,7 +83,7 @@ SchoolSync requires current upload plans, tickets and a version 3 preserved regi
 - [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
 - [x] Import workspace selection, confirmed-file progress and preview fallback actions.
 - [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [ ] Validate workspace setup, conditional writes and account isolation on real Drive.
+- [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
 - [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [x] Individual Google Cloud configuration implemented.

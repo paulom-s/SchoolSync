@@ -1,4 +1,5 @@
 const initializeLibraryButton = document.getElementById("initialize-library");
+const linkLibraryButton = document.getElementById("link-library");
 const librarySetupDialog = document.getElementById("library-setup");
 const libraryLayout = document.getElementById("library-layout");
 const levelNameInput = document.getElementById("library-level-name");
@@ -6,7 +7,7 @@ const subjectRows = document.getElementById("library-subject-rows");
 const initializeSubmit = document.getElementById("library-init-submit");
 const initializeClose = document.getElementById("library-init-close");
 const initializationProgress = document.getElementById("library-init-progress");
-const initializationFields = "version,id,name,mimeType,parents,trashed,isAppAuthorized,capabilities(canAddChildren,canEdit),appProperties";
+const initializationFields = "version,id,name,mimeType,parents,trashed,isAppAuthorized,capabilities(canAddChildren,canEdit),appProperties,properties";
 let initializationRunning = false;
 
 
@@ -54,7 +55,7 @@ librarySetupDialog.addEventListener("cancel", event => {
 
 // Close and clear setup controls when the Drive session ends.
 function resetLibraryInitialization() {
-    initializeLibraryButton.hidden = true;
+    initializeLibraryButton.hidden = linkLibraryButton.hidden = true;
     librarySetupDialog.close();
 }
 
@@ -64,7 +65,7 @@ async function offerLibraryInitialization(requestSession, root) {
     if (!requestSession.canUpload) {
         librarySetupStatus.textContent = root
             ? "Library initialization is incomplete. Sign in with both Drive permissions to resume."
-            : "No SchoolSync library was found. Use Full access in Google Cloud settings and grant both Drive permissions to initialize one.";
+            : "No marked SchoolSync library was found. Use Full access to initialize or link an existing library.";
         return;
     }
     const accountId = await identifyLibraryAccount(requestSession);
@@ -82,8 +83,131 @@ async function offerLibraryInitialization(requestSession, root) {
     }
     initializeLibraryButton.hidden = false;
     initializeLibraryButton.textContent = journal ? "Resume SchoolSync initialization" : "Initialize SchoolSync";
-    librarySetupStatus.textContent = journal ? "Resume the saved setup to finish creating the library." : "";
+    linkLibraryButton.hidden = Boolean(root || journal);
+    librarySetupStatus.textContent = journal ? "Resume the saved setup to finish creating the library."
+        : "Create a new library, or link your existing SchoolSync folder if you already have one.";
 }
+
+// Confirm the selected existing folder has the current global library structure before marking it.
+async function verifyLinkCandidate(owner, id) {
+    const myDrive = await requestInitializationDrive(`${driveApi}/files/root?fields=id`, owner);
+    const root = await requestInitializationDrive(`${driveApi}/files/${id}?fields=${initializationFields}`, owner);
+    if (root.id !== id || root.name !== "SchoolSync" || root.mimeType !== folderMimeType || root.trashed !== false
+        || root.parents?.length !== 1 || root.parents[0] !== myDrive.id
+        || root.properties?.schoolSyncLibrary !== undefined || root.properties?.schoolSyncState !== undefined
+        || root.appProperties?.schoolSyncState === "pending") {
+        throw new Error("The selected folder is not an unlinked, complete SchoolSync library in My Drive.");
+    }
+    const manifest = await loadLibraryManifest();
+    const [system, imports] = await Promise.all([
+        workspaceChild(owner, id, "__system", folderMimeType),
+        workspaceChild(owner, id, "__imports", folderMimeType)
+    ]);
+    if (!system || !imports) throw new Error("The selected folder lacks the SchoolSync system or import folders.");
+    const globalFiles = manifest.global.files.filter(file => file.path.startsWith("__system/"));
+    const children = await initializationInventory(owner, system.id, globalFiles.map(file => file.path.split("/").at(-1)), librarySetupStatus);
+    for (const file of globalFiles) {
+        if (!inventoryComponent(children, system.id, file.path.split("/").at(-1), file.mimeType)) {
+            throw new Error("The selected library is missing " + file.path);
+        }
+    }
+    if (!await workspaceChild(owner, imports.id, "__pendings", folderMimeType)) throw new Error("The selected library lacks the import queue.");
+    const prefs = inventoryComponent(children, system.id, "preferences.json", "application/json");
+    const content = await readDrive(`${driveApi}/files/${prefs.id}?alt=media`, owner, "text", "Cannot read global preferences");
+    if (content === null || !validWorkspace("global", JSON.parse(content))) throw new Error("The selected library does not use the current preference schema.");
+    return root;
+}
+
+// Link an existing library only after the user selects it in Picker and confirms the metadata change.
+async function linkExistingLibrary(owner) {
+    if (!owner.canUpload || !isSessionActive(owner) || !owner.accountId || initializationRunning) return;
+    if (!navigator.locks) throw new Error("Library linking requires a current browser and a secure connection.");
+    initializationRunning = true;
+    linkLibraryButton.disabled = initializeLibraryButton.disabled = true;
+    try {
+        await navigator.locks.request(`schoolsync-initialize-${owner.accountId}`, { ifAvailable: true }, async lock => {
+            if (!lock) throw new Error("Library setup is already running in another tab.");
+            const roots = await listSchoolSyncRoots(owner, librarySetupStatus);
+            if (!roots || roots.length || readLocalLibraryValue(initializationKey(owner.accountId))) {
+                throw new Error("A marked library or unfinished setup already exists. Sign in again.");
+            }
+            const candidates = await listDriveFiles(`'root' in parents and name = 'SchoolSync' and mimeType = '${folderMimeType}' and trashed = false`,
+                "id,name,mimeType", owner, undefined, librarySetupStatus);
+            if (!candidates?.length) throw new Error("No existing SchoolSync folder was found in My Drive.");
+            await loadImportPicker();
+            if (!isSessionActive(owner)) return;
+            const { builder, expectedIds } = scopedPicker(candidates, owner, googleCloudConfig);
+            const picker = google.picker;
+            librarySetupStatus.textContent = "Select your existing SchoolSync folder in Google Picker.";
+            const id = await new Promise((resolve, reject) => {
+                const signal = owner.controller.signal;
+                // Dispose the Picker and release the setup lock on selection, cancellation or session expiry.
+                const finish = (selected, error) => {
+                    signal.removeEventListener("abort", abort);
+                    owner.workspacePicker?.dispose();
+                    owner.workspacePicker = null;
+                    if (error) reject(error);
+                    else resolve(selected);
+                };
+                // Cancel the pending selection if the authenticated session ends.
+                const abort = () => finish(null, new Error("Sign in again to link the library."));
+                if (signal.aborted) {
+                    abort();
+                    return;
+                }
+                signal.addEventListener("abort", abort, { once: true });
+                try {
+                    // A single explicitly selected root may be linked; do not accept unrelated IDs.
+                    owner.workspacePicker = builder.setCallback(result => {
+                        const action = result[picker.Response.ACTION];
+                        if (![picker.Action.PICKED, picker.Action.CANCEL, "error"].includes(action)) return;
+                        const docs = result[picker.Response.DOCUMENTS];
+                        const selected = docs?.[0]?.[picker.Document.ID];
+                        if (action === picker.Action.PICKED && docs?.length === 1 && expectedIds.has(selected)) finish(selected);
+                        else finish(null, new Error("Select exactly one existing SchoolSync folder."));
+                    }).build();
+                    owner.workspacePicker.setVisible(true);
+                } catch (error) {
+                    finish(null, error);
+                }
+            });
+            librarySetupStatus.textContent = "Verifying the selected library…";
+            const root = await verifyLinkCandidate(owner, id);
+            if (!root.isAppAuthorized || !root.capabilities?.canEdit) throw new Error("Google did not grant permission to mark this folder.");
+            if (!window.confirm("Link this existing SchoolSync folder? Only its identification metadata will be changed.")) {
+                throw new Error("Library linking cancelled.");
+            }
+            const latestRoots = await listSchoolSyncRoots(owner, librarySetupStatus);
+            if (!latestRoots || latestRoots.length) throw new Error("A marked library already exists. No changes were made.");
+            const current = await verifyLinkCandidate(owner, id);
+            if (!current.isAppAuthorized || !current.capabilities?.canEdit) throw new Error("Folder authorization changed.");
+            await requestInitializationDrive(`${driveApi}/files/${id}?fields=${initializationFields}`, owner, {
+                method: "PATCH", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ properties: { ...libraryMarker, schoolSyncState: "complete" } })
+            });
+            const verified = await listSchoolSyncRoots(owner, librarySetupStatus);
+            if (verified?.length !== 1 || verified[0].id !== id || verified[0].properties.schoolSyncState !== "complete") {
+                throw new Error("Could not verify a unique linked library. Sign in again to check the result.");
+            }
+            if (!isSessionActive(owner)) return;
+            initializeLibraryButton.hidden = linkLibraryButton.hidden = true;
+            librarySetupStatus.textContent = "Existing library linked and verified.";
+            await openSchoolSyncLibrary(owner, verified[0]);
+        });
+    } finally {
+        initializationRunning = false;
+        linkLibraryButton.disabled = initializeLibraryButton.disabled = false;
+    }
+}
+
+// Report linking failures without modifying other library data.
+linkLibraryButton.addEventListener("click", () => {
+    const owner = session;
+    if (!isSessionActive(owner)) return;
+    linkExistingLibrary(owner).catch(error => {
+        if (isSessionActive(owner)) librarySetupStatus.textContent = error.message;
+    });
+});
 
 // Restore the recovery layout or open a blank form.
 initializeLibraryButton.addEventListener("click", () => {
@@ -371,6 +495,7 @@ function verifyInitializationItem(file, item, parentId, operation, requireWrite 
     if (!file || file.id !== item.id || file.name !== item.name || file.mimeType !== item.mimeType
         || file.trashed || file.parents?.length !== 1 || file.parents[0] !== parentId
         || file.appProperties?.schoolSyncInit !== operation
+        || (item.path === "" && !isMarkedLibraryRoot(file))
         || (requireWrite && (!file.isAppAuthorized || !file.capabilities?.canAddChildren))) {
         throw new Error(`The Drive item “${item.name}” does not match the saved setup. Review the existing library before retrying.`);
     }
@@ -401,6 +526,7 @@ async function createInitializationItem(item, parentId, operation, content, requ
         appProperties: { schoolSyncInit: operation } };
     if (item.path === "") {
         metadata.appProperties.schoolSyncState = "pending";
+        metadata.properties = { ...libraryMarker, schoolSyncState: "pending" };
     } else {
         metadata.parents = [parentId];
     }
@@ -453,6 +579,14 @@ function finalizeInitializationFiles(plan, verifiedFolders) {
 }
 
 
+// Identify the setup root by its marker, not by an unrelated same-named folder.
+async function findSetupItem(item, parentId, owner) {
+    if (item.path !== "") return findInitializationItem(parentId, item.name, owner);
+    const roots = await listSchoolSyncRoots(owner, initializationProgress);
+    if (!roots || roots.length > 1) throw new Error("Cannot verify a unique SchoolSync library.");
+    return roots[0] ?? null;
+}
+
 // Create or resume the library, then verify every expected item before enabling imports.
 async function initializeSchoolSync(requestSession, layout, key) {
     const manifest = await loadLibraryManifest();
@@ -465,7 +599,7 @@ async function initializeSchoolSync(requestSession, layout, key) {
     const saved = readLocalLibraryValue(key);
     if (roots.length > 1 || (roots.length === 1 && (roots[0].id !== saved?.ids?.[0]
         || roots[0].appProperties?.schoolSyncInit !== saved?.operation
-        || roots[0].appProperties?.schoolSyncState !== "pending"))) {
+        || roots[0].properties.schoolSyncState !== "pending"))) {
         throw new Error("An existing SchoolSync library was detected. No new library was created.");
     }
 
@@ -489,7 +623,7 @@ async function initializeSchoolSync(requestSession, layout, key) {
         if (item.template !== undefined && item.content === undefined) {
             finalizeInitializationFiles(plan, verifiedFolders);
         }
-        let actual = await findInitializationItem(parentId, item.name, requestSession);
+        let actual = await findSetupItem(item, parentId, requestSession);
         if (!actual) {
             await verifyInitializationParent(parent, byPath, myDrive, journal.operation, requestSession);
             actual = await createInitializationItem(item, parentId, journal.operation, item.content, requestSession);
@@ -503,7 +637,7 @@ async function initializeSchoolSync(requestSession, layout, key) {
     initializationProgress.textContent = "Verifying the completed library…";
     for (const item of plan) {
         const parentId = byPath.get(item.parent)?.id ?? myDrive.id;
-        const actual = await findInitializationItem(parentId, item.name, requestSession);
+        const actual = await findSetupItem(item, parentId, requestSession);
         verifyInitializationItem(actual, item, parentId, journal.operation, item.mimeType === folderMimeType);
         if (item.mimeType === folderMimeType) {
             verifiedFolders.set(item.path, actual);
@@ -524,15 +658,16 @@ async function initializeSchoolSync(requestSession, layout, key) {
     const root = await requestInitializationDrive(`${driveApi}/files/${rootItem.id}?fields=${initializationFields}`,
         requestSession);
     verifyInitializationItem(root, rootItem, myDrive.id, journal.operation, true);
-    if (!root.capabilities?.canEdit || root.appProperties?.schoolSyncState !== "pending") {
+    if (!root.capabilities?.canEdit || root.properties.schoolSyncState !== "pending") {
         throw new Error("Could not confirm write access to finish the SchoolSync library.");
     }
     const completed = await requestInitializationDrive(`${driveApi}/files/${root.id}?fields=${initializationFields}`, requestSession, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appProperties: { schoolSyncInit: journal.operation, schoolSyncState: "complete" } })
+        body: JSON.stringify({ properties: { ...libraryMarker, schoolSyncState: "complete" },
+            appProperties: { schoolSyncInit: journal.operation, schoolSyncState: "complete" } })
     });
     verifyInitializationItem(completed, rootItem, myDrive.id, journal.operation);
-    if (completed.appProperties?.schoolSyncState !== "complete") {
+    if (completed.properties.schoolSyncState !== "complete" || completed.appProperties?.schoolSyncState !== "complete") {
         throw new Error("Drive did not confirm the completed library.");
     }
     if (!isSessionActive(requestSession)) {
@@ -560,7 +695,7 @@ async function initializeSchoolSync(requestSession, layout, key) {
     const cache = { version: 2, accountId: requestSession.accountId, rootId: root.id, selectedLevelId: level.id,
         levels: [{ id: level.id, name: level.name, subjects }] };
     persistLibraryCache(cache);
-    initializeLibraryButton.hidden = true;
+    initializeLibraryButton.hidden = linkLibraryButton.hidden = true;
     librarySetupDialog.close();
     librarySetupStatus.textContent = "SchoolSync library created and verified.";
     await openSchoolSyncLibrary(requestSession, completed, false, cache);
