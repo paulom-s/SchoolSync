@@ -4,13 +4,13 @@ A personal school library in Google Drive, with a browser-based document reader,
 
 **[🌐 Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
-> **Beta — feature-complete, pending final validation and security audit.** Updates may introduce bugs or incompatible changes and could cause data loss. Security safeguards are implemented, but the final security audit and real-Drive validation are incomplete; security and reliability are not guaranteed. Keep backups, avoid sensitive data and concurrent writes from different devices.
+> **Beta — feature-complete, pending final validation and security audit.** Bugs or incompatible updates may cause data loss. Keep backups, avoid sensitive data and concurrent writes.
 
 ## ✨ Features
 
 - Browse school documents and preview PDFs, text and images.
 - Quickly access local favorites and recent files, customize the accent color and view Drive storage usage.
-- Search indexed document titles, subjects, chapters, keyword sections and descriptions with typo tolerance, including long plural forms. Search can open indexed Google Docs, Sheets and Slides. For existing files or manual Drive changes, ask the assistant to update the structural index for the affected files or folders, then use **Refresh workspace**.
+- Search indexed documents and course concepts, with typo tolerance and support for Google Docs, Sheets and Slides.
 - Create a private library with your own school years and subjects.
 - Manage timetables, supported ICS calendars, tasks, events and notes.
 - Import documents, detect duplicates, preserve originals and recover interrupted uploads.
@@ -20,7 +20,7 @@ A personal school library in Google Drive, with a browser-based document reader,
 
 ## ⚙️ Google Cloud setup
 
-Each user needs their own Google Cloud project. *No client secret is needed by SchoolSync.*
+Each user needs their own Google Cloud project. *No client secret is needed by SchoolSync.* Read-only access lets you browse documents; Full access also enables library setup, imports and planner edits.
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project.
 2. In [API Library](https://console.cloud.google.com/apis/library), enable **Google Drive API** and, for full access, **Google Picker API**.
@@ -33,54 +33,37 @@ Each user needs their own Google Cloud project. *No client secret is needed by S
 
 ## 🎒 First use
 
-Choose **Initialize SchoolSync** in Full access, enter your school year and subjects, and confirm. SchoolSync creates and verifies the library directly in My Drive using public templates and a custom folder marker. Resume interrupted setup using the same browser profile and OAuth client.
+Choose **Initialize SchoolSync** in Full access, enter your school year and subjects, and confirm. Resume interrupted setup using the same browser profile and OAuth client.
 
-Already have a current-format unmarked SchoolSync library? Choose **Link existing library** instead, select the existing folder and confirm. Do not initialize a duplicate. The folder must remain directly in My Drive; its display name may change after linking.
+For an existing current-format, unmarked library, use **Link existing library** instead. Avoid duplicates. Keep the library directly in My Drive; you may rename it after linking.
 
-Select a workspace to open **Recent files** and **Starred** from the sidebar. Favorites and the 20 most recent documents stay in this browser, scoped to the verified account, library and workspace. Favorites also work in Read-only mode and do not sync across devices. Clearing site data removes these local lists. Use **Clear recent files list** to clear the selected workspace’s history. Browser storage is unencrypted. Choose one of six accent colors under **Settings**. Drive storage shows account usage at sign-in when available.
+Select a workspace to browse documents, use **Timetable** and **Tasks**, or open **Recent files** and **Starred**. Use **Set up workspace** if planner components need authorization or creation. Set week A before adding alternating lessons. Favorites and the last 20 documents are local to the account, library and workspace, not synced across devices. Clear the history from Recent files and choose an accent under Settings.
 
-Select a workspace to use Timetable and Tasks. Use **Set up workspace** to authorize or create missing planner components. Set week A before adding alternating lessons. ICS import supports a documented subset of recurring lessons. Workspace saves check the Drive version before writing, verify the saved content and record the latest verified Drive version. Conflict detection is best-effort and non-atomic. Another device or Drive editor can still write between checks. Avoid editing the same workspace from multiple devices at once. Save errors identify the failed check without revealing Drive identifiers or file contents. If a save reports a conflict or cannot be confirmed, refresh the workspace before trying again.
+Use **Manage imports** to select a destination, add comments and upload. Authorize the requested items in Picker. Use **Unfinished imports** to recover interrupted uploads.
 
-Use **Manage imports** to select a destination, add optional comments and upload. Authorize the requested folders/files in Picker, and wait for verification. Follow **Settings → AI assistant** to set up a dedicated ChatGPT project, connect Google Drive, copy the project instructions and save the project home URL for the connected Drive account and library. Settings stay visible. Account and library actions are disabled until available, and Google Cloud settings can be opened before sign-in. **Process imports** opens the project home in a new tab with the processing prompt in the URL for a fresh chat. Use **Unfinished imports** for interrupted uploads. The AI assistant needs separate Drive access; SchoolSync does not send documents to an AI API.
+Follow **Settings → AI assistant** to connect Google Drive in a dedicated ChatGPT project, copy the instructions and save its home URL. **Process imports** opens a fresh chat with the processing prompt. The assistant needs separate Drive access.
+
+After manual Drive changes, ask the assistant to update the affected index entries, then use **Refresh workspace**. Refresh before retrying a conflicting or unconfirmed save.
 
 ## 🔒 Privacy and safety
 
 SchoolSync is a static browser application without a dedicated backend. Drive read-only permission can read the entire connected Drive; drive.file allows writing to explicitly authorized or app-created items, not automatically to existing folder contents. Access tokens stay in memory; settings and some library/planner data are cached locally. Use a trusted browser profile.
 
-The public folder marker identifies a library, not an access-control boundary. SchoolSync checks permissions and paths before mutations. It is designed to trash rather than permanently delete files. Revoke permissions through Settings or [Google Account connections](https://myaccount.google.com/connections).
+Local browser storage is unencrypted; clearing site data removes local favorites and history. Drive write checks are best-effort, not atomic across devices. SchoolSync checks permissions and paths and is designed to trash rather than permanently delete files. Revoke permissions through Settings or [Google Account connections](https://myaccount.google.com/connections).
 
 ## 🚀 Current progress
 
 ### Completed
 
-- [x] Git repository, static site skeleton and GitHub Pages setup.
-- [x] Google Cloud project, Drive API and OAuth web client configured.
-- [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
-- [x] Improve folder navigation (path, sorting, pagination).
-- [x] Bounded retries for temporary Google Drive rate limits.
-- [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
-- [x] Partial OAuth consent, read-only mode and authorization notices.
-- [x] Unified Drive import access setup.
-- [x] Integrated PDF reader.
-- [x] Document import queue.
-- [x] AI-assisted processing workflow and queue integration validated.
-- [x] Interface design and ergonomics.
-- [x] Text, Markdown and raster previews with permission-aware Google links.
-- [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
-- [x] Import workspace selection, confirmed-file progress and preview fallback actions.
-- [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [x] Individual Google Cloud configuration implemented.
-- [x] Google Cloud setup guide published and linked from the site.
-- [x] Explicit Google access revocation implemented.
-- [x] Authorization and import validation.
-- [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
-- [x] JSON configuration import and export manually validated.
-- [x] SchoolSync structure template and library initialization implemented.
-- [x] Lightweight structural and keyword index search, manually validated on the owner's real Drive.
-- [x] AI import-processing shortcut.
-- [x] Workspace write confirmation verified on the owner’s real Drive.
-- [x] MIT license for SchoolSync.
-- [x] Local starred items and recent files, Drive storage and customizable light and dark accents.
+- [x] Static website, GitHub Pages hosting and MIT license.
+- [x] Google authentication, individual Cloud configuration, read-only and full access, configuration transfer and access revocation.
+- [x] Library initialization, linking, school-year workspaces and folder navigation.
+- [x] Integrated document previews and indexed search, including real-Drive search validation.
+- [x] Document imports, SHA-256 deduplication, original preservation and interrupted-upload recovery.
+- [x] AI-assisted import processing and dedicated project shortcut.
+- [x] Workspace preferences, timetables, supported ICS import/export and task management.
+- [x] Drive authorization checks, bounded read retries and real-Drive workspace write confirmation.
+- [x] Responsive interface, local favorites and recent files, storage indicator and customizable accents.
 
 ### Remaining (priority order)
 
@@ -92,10 +75,9 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [ ] Review licensing, privacy information and Google API policies before stable release.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 
-
 ## 🧪 Beta testing
 
-Beta users need their own Google Cloud project and should use a dedicated Google account. Test initialization, document imports, planner edits and recovery on desktop and mobile. Report reproducible issues without including school documents, credentials or private Drive identifiers. A stable release remains pending the checks above.
+Test with a dedicated Google account on desktop and mobile. Report reproducible problems in [GitHub Issues](https://github.com/paulom-s/SchoolSync/issues) without sharing school documents, credentials or private Drive identifiers.
 
 ## License
 

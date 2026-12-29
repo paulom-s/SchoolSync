@@ -172,34 +172,15 @@ Existing course documents should be suitable for revision. AI assistant can gene
 
 ### Completed
 
-- [x] Git repository, static site skeleton and GitHub Pages setup.
-- [x] Google Cloud project, Drive API and OAuth web client configured.
-- [x] Google sign-in, Drive access, root discovery, folder navigation and PDF opening.
-- [x] Improve folder navigation (path, sorting, pagination).
-- [x] Bounded retries for temporary Google Drive rate limits.
-- [x] Manual Google sign-in with a remembered authorization preference and token expiration handling.
-- [x] Partial OAuth consent, read-only mode and authorization notices.
-- [x] Unified Drive import access setup.
-- [x] Integrated PDF reader.
-- [x] Document import queue.
-- [x] AI-assisted processing workflow and queue integration validated.
-- [x] Interface design and ergonomics.
-- [x] Text, Markdown and raster previews with permission-aware Google links.
-- [x] School-year workspaces, global defaults, workspace icons and independent planner files implemented.
-- [x] Import workspace selection, confirmed-file progress and preview fallback actions.
-- [x] Local ICS export and reviewed weekly or biweekly ICS import.
-- [x] Individual Google Cloud configuration implemented.
-- [x] Google Cloud setup guide published and linked from the site.
-- [x] Explicit Google access revocation implemented.
-- [x] Authorization and import validation.
-- [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
-- [x] JSON configuration import and export manually validated.
-- [x] SchoolSync structure template and library initialization implemented.
-- [x] Lightweight structural and keyword index search, manually validated on the owner's real Drive.
-- [x] AI import-processing shortcut.
-- [x] Workspace write confirmation verified on the owner’s real Drive.
-- [x] MIT license for SchoolSync.
-- [x] Local starred items and recent files, Drive storage and customizable light and dark accents.
+- [x] Static website, GitHub Pages hosting and MIT license.
+- [x] Google authentication, individual Cloud configuration, read-only and full access, configuration transfer and access revocation.
+- [x] Library initialization, linking, school-year workspaces and folder navigation.
+- [x] Integrated document previews and indexed search, including real-Drive search validation.
+- [x] Document imports, SHA-256 deduplication, original preservation and interrupted-upload recovery.
+- [x] AI-assisted import processing and dedicated project shortcut.
+- [x] Workspace preferences, timetables, supported ICS import/export and task management.
+- [x] Drive authorization checks, bounded read retries and real-Drive workspace write confirmation.
+- [x] Responsive interface, local favorites and recent files, storage indicator and customizable accents.
 
 ### Remaining (priority order)
 
