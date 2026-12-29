@@ -19,15 +19,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SchoolSync</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/style.css?v=ui2">
-    <script src="js/app.js" defer></script>
+    <link rel="stylesheet" href="css/style.css?v=ui4">
+    <script src="js/app.js?v=ui4" defer></script>
     <script src="js/ai-assistant.js" defer></script>
     <script src="js/photo-import.js" defer></script>
     <script src="js/library.js" defer></script>
     <script src="js/search.js" defer></script>
     <script src="js/import-destinations.js" defer></script>
     <script src="js/library-init.js" defer></script>
-    <script src="js/workspace.js?v=ui2" defer></script>
+    <script src="js/workspace.js?v=ui4" defer></script>
     <script src="js/planner.js" defer></script>
     <script src="js/calendar-import.js" defer></script>
     <script src="js/unfinished-imports.js" defer></script>
@@ -39,8 +39,8 @@
         <h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M6 9Q11 8 15 11V24Q11 21 6 22ZM17 11Q21 8 26 9V22Q21 21 17 24Z" fill="white"/></svg>SchoolSync</h1>
         <nav aria-label="Workspace">
             <button id="close-document-import" aria-current="page" type="button" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 14"/></svg>Library</button>
-            <button id="nav-starred" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l3 6 6.5 1-4.8 4.6 1.2 6.4-5.9-3-5.9 3 1.2-6.4L2.5 10 9 9Z"/></svg>Starred</button>
-            <button id="nav-recent" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>Recent files</button>
+            <button id="nav-recent" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>Recent files</button>
+            <button id="nav-starred" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l3 6 6.5 1-4.8 4.6 1.2 6.4-5.9-3-5.9 3 1.2-6.4L2.5 10 9 9Z"/></svg>Starred</button>
             <button id="open-document-import" type="button" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Manage imports</button>
             <button id="nav-timetable" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>Timetable</button>
             <button id="nav-tasks" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12l3 3 7-7"/></svg>Tasks</button>
@@ -52,21 +52,24 @@
             <span></span>
         </div>
         <div class="preferences">
-            <details id="theme-menu" class="preferences-menu">
-                <summary aria-label="Theme: System">
-                    <svg class="theme-icon" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
-                    <span id="active-theme">System</span>
-                    <svg class="preferences-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </summary>
-                <fieldset id="theme-options" class="preferences-panel" aria-label="Theme options">
+            <details id="settings" class="preferences-menu">
+                <summary><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings<svg class="preferences-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <div class="preferences-panel">
+                <fieldset id="theme-options">
+                    <legend>Theme</legend>
                     <button type="button" data-theme-option="system" aria-pressed="true">System</button>
                     <button type="button" data-theme-option="light" aria-pressed="false">Light</button>
                     <button type="button" data-theme-option="dark" aria-pressed="false">Dark</button>
                 </fieldset>
-            </details>
-            <details id="settings" class="preferences-menu">
-                <summary><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings<svg class="preferences-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-                <div class="preferences-panel">
+                <fieldset id="accent-options">
+                    <legend>Accent color</legend>
+                    <button type="button" data-accent-option="sage" aria-label="Sage green" title="Sage green" aria-pressed="false"><span aria-hidden="true">✓</span></button>
+                    <button type="button" data-accent-option="lavender" aria-label="Lavender purple" title="Lavender purple" aria-pressed="true"><span aria-hidden="true">✓</span></button>
+                    <button type="button" data-accent-option="sky" aria-label="Sky blue" title="Sky blue" aria-pressed="false"><span aria-hidden="true">✓</span></button>
+                    <button type="button" data-accent-option="pink" aria-label="Dusty pink" title="Dusty pink" aria-pressed="false"><span aria-hidden="true">✓</span></button>
+                    <button type="button" data-accent-option="peach" aria-label="Peach orange" title="Peach orange" aria-pressed="false"><span aria-hidden="true">✓</span></button>
+                    <button type="button" data-accent-option="turquoise" aria-label="Turquoise" title="Turquoise" aria-pressed="false"><span aria-hidden="true">✓</span></button>
+                </fieldset>
                 <button id="workspace-default" autocomplete="off" hidden disabled>Set default workspace</button>
                 <button id="clear-workspace-default" autocomplete="off" hidden disabled>Clear default workspace</button>
                 <button id="reload-workspace" autocomplete="off" disabled>Refresh workspace</button>
@@ -77,12 +80,6 @@
             </details>
         </div>
     </aside>
-    <dialog id="shortcuts" aria-labelledby="shortcut-title">
-        <h2 id="shortcut-title"></h2>
-        <ul></ul>
-        <p role="status"></p>
-        <form method="dialog"><button autofocus>Close</button></form>
-    </dialog>
     <main>
         <header>
             <div class="connection">
@@ -295,8 +292,17 @@
                 </div>
                 <p id="folder-status" role="status"></p>
                 <ul id="subject-grid" aria-label="Subjects"></ul>
-                <ul id="file-list"></ul>
+                <ul id="file-list" class="file-list"></ul>
             </div>
+            <section id="shortcuts" aria-labelledby="shortcut-title" hidden>
+                <div class="planner-heading">
+                    <h2 id="shortcut-title" tabindex="-1"></h2>
+                    <button id="clear-recent" type="button" hidden disabled>Clear recent files list</button>
+                </div>
+                <div id="shortcut-empty" hidden><p></p></div>
+                <ul class="file-list"></ul>
+                <p id="shortcut-status" role="status"></p>
+            </section>
             <section id="planner" hidden>
                 <div class="planner-heading">
                     <h2 tabindex="-1" id="planner-title"></h2>

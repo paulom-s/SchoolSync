@@ -6,11 +6,14 @@
     --muted: light-dark(#565f76, #b1b7ce);
     --line: light-dark(#dbe0ed, #343746);
     --hover: light-dark(#e9edf7, #282b39);
-    --accent: light-dark(#5045c8, #b4aeff);
-    --tint: light-dark(#e5e5ff, #312e56);
+    --accent-light: #5045c8;
+    --accent-dark: #b4aeff;
+    --accent-pastel: #c5bafa;
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --tint: color-mix(in srgb, var(--accent) 15%, var(--paper));
     --danger: light-dark(#ac3630, #ff9990);
     --desk: light-dark(#fafbff, #171821);
-    --wash: light-dark(#e9ecff, #242640);
+    --wash: color-mix(in srgb, var(--accent) 9%, var(--desk));
     --folder: light-dark(#8294a4, #9eafbf);
     --gutter: clamp(18px, 4vw, 68px);
     accent-color: var(--accent);
@@ -18,6 +21,12 @@
     color: var(--ink);
     background: var(--desk);
 }
+[data-accent-option="lavender"] { --accent-light: #5045c8; --accent-dark: #b4aeff; --accent-pastel: #c5bafa }
+:root[data-accent="sage"], [data-accent-option="sage"] { --accent-light: #365c43; --accent-dark: #acd3b4; --accent-pastel: #b9d1b3 }
+:root[data-accent="sky"], [data-accent-option="sky"] { --accent-light: #205887; --accent-dark: #a2d4ff; --accent-pastel: #b6daf4 }
+:root[data-accent="pink"], [data-accent-option="pink"] { --accent-light: #843e61; --accent-dark: #f1afd0; --accent-pastel: #edbacd }
+:root[data-accent="peach"], [data-accent-option="peach"] { --accent-light: #873f21; --accent-dark: #ffba96; --accent-pastel: #f6c4a6 }
+:root[data-accent="turquoise"], [data-accent-option="turquoise"] { --accent-light: #205e5b; --accent-dark: #8edbd2; --accent-pastel: #a9ded5 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box }
@@ -30,9 +39,9 @@ body {
 }
 main { min-width: 0; min-height: 100dvh; background: linear-gradient(155deg, var(--wash), transparent 420px) }
 aside { background-image: linear-gradient(var(--wash), transparent 55%) }
-#file-list button, #folder-path button { background: transparent }
-#file-list button:hover, #folder-path button:hover { background: var(--paper) }
-#file-list .resources button::before, #subject-grid .resources span:empty::before {
+.file-list button, #folder-path button { background: transparent }
+.file-list button:hover, #folder-path button:hover { background: var(--paper) }
+.file-list .resources button:not(.star)::before, #subject-grid .resources span:empty::before {
     background: var(--accent);
     clip-path: polygon(0 22%,50% 0,100% 22%,50% 44%,0 22%,0 36%,50% 58%,100% 36%,100% 51%,50% 73%,0 51%,0 65%,50% 87%,100% 65%,100% 79%,50% 100%,0 79%);
 }
@@ -104,7 +113,7 @@ h1, aside button, aside summary, .location, .pdf-controls {
     gap: 10px;
 }
 h1 { font-size: 1.24rem; padding-inline: 9px }
-h1 svg { width: 30px; height: 30px; color: #6258da }
+h1 svg { width: 30px; height: 30px; color: var(--accent) }
 aside button, aside summary {
     width: 100%;
     text-align: left;
@@ -233,7 +242,7 @@ main:has(#welcome:not([hidden])) {
 #folder-path { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0 }
 #folder-path button { border: none; padding: 5px; color: var(--muted) }
 #folder-path button::after { content: "/"; margin-left: 12px; color: var(--muted) }
-#file-list li, #file-list button {
+.file-list li, .file-list button {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -241,10 +250,10 @@ main:has(#welcome:not([hidden])) {
     text-align: left;
     font-size: 1rem;
 }
-#file-list li { border-bottom: 1px solid var(--line); color: var(--muted) }
-#file-list button, #file-list li:not(:has(button:not(.star))) { padding: 13px 10px; min-height: 52px; border: none }
-#file-list button { color: var(--ink); font-weight: 500 }
-#file-list button:where(:not(.star))::before, #file-list li:not(:has(button:not(.star)))::before {
+.file-list li { border-bottom: 1px solid var(--line); color: var(--muted) }
+.file-list button, .file-list li:not(:has(button:not(.star))) { padding: 13px 10px; min-height: 52px; border: none }
+.file-list button { color: var(--ink); font-weight: 500 }
+.file-list button:where(:not(.star))::before, .file-list li:not(:has(button:not(.star)))::before {
     content: "";
     flex: none;
     width: 18px;
@@ -254,7 +263,7 @@ main:has(#welcome:not([hidden])) {
     border-radius: 3px;
     clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
 }
-#file-list .folder button::before, #subject-grid span:empty::before {
+.file-list .folder button:not(.star)::before, #subject-grid span:empty::before {
     border-radius: 3px;
     background: var(--folder);
     width: 24px;
@@ -262,9 +271,9 @@ main:has(#welcome:not([hidden])) {
     margin: 0;
     clip-path: polygon(0 0, 39% 0, 53% 18%, 100% 18%, 100% 100%, 0 100%);
 }
-#file-list .pdf button::before { background: #d76560 }
-#file-list button:where(:not(.star))::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.2rem }
-#file-list .pdf button:not(.star)::after { content: "PDF"; font-size: .8rem }
+.file-list .pdf button::before { background: #d76560 }
+.file-list button:where(:not(.star))::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.2rem }
+.file-list .pdf button:not(.star)::after { content: "PDF"; font-size: .8rem }
 
 /* Forms, import tools and dialogs */
 dialog {
@@ -418,7 +427,7 @@ body:has(#pdf-viewer:not([hidden])) main {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    dialog[open], #photo-import, #file-list, #pdf-viewer { animation: enter .15s ease-out }
+    dialog[open], #photo-import, .file-list, #pdf-viewer { animation: enter .15s ease-out }
     @keyframes enter { from { opacity: .4; transform: translateY(3px) } }
 }
 @media (max-width: 900px) {
@@ -440,7 +449,6 @@ body:has(#pdf-viewer:not([hidden])) main {
     h1 svg { width: 25px; height: 25px }
     .preferences { grid-area: 1 / 2; display: flex; border: 0; padding: 0 }
     .preferences-menu > summary { width: auto; padding: 6px; gap: 4px }
-    .theme-icon { display: none }
     .preferences-panel { top: 42px; bottom: auto }
     aside nav { grid-column: 1 / -1; display: flex; min-width: 0 }
     aside nav button { width: auto; min-height: 42px }
@@ -466,10 +474,10 @@ body:has(#pdf-viewer:not([hidden])) main {
     #rule-browser input { flex: none; margin-top: 2px }
 }
 
-#file-list .text button::before { background: var(--folder) }
-#file-list .image button::before { background: var(--accent) }
-#file-list .text button:not(.star)::after, #file-list .image button:not(.star)::after { font-size: .8rem; content: "Text" }
-#file-list .image button:not(.star)::after { content: "Image" }
+.file-list .text button::before { background: var(--folder) }
+.file-list .image button::before { background: var(--accent) }
+.file-list .text button:not(.star)::after, .file-list .image button:not(.star)::after { font-size: .8rem; content: "Text" }
+.file-list .image button:not(.star)::after { content: "Image" }
 #pdf-page pre {
     max-width: 84ch;
     margin: auto;
@@ -518,7 +526,7 @@ body:has(#pdf-viewer:not([hidden])) main {
 @media (max-width: 720px) {
     .tasks button { flex-direction: column; align-items: flex-start; gap: 4px }
 }
-#file-list .external-file { flex-wrap: wrap; font-size: .9rem }
+.file-list .external-file { flex-wrap: wrap; font-size: .9rem }
 .external-file span { flex: 1 1 180px; color: var(--ink) }
 .external-file a { color: var(--accent); text-underline-offset: 3px }
 
@@ -557,15 +565,20 @@ body:has(#pdf-viewer:not([hidden])) main {
 #storage strong { color: var(--ink); font-weight: 600 }
 #storage progress { width: 100%; height: 6px; border: 0; border-radius: 6px; overflow: hidden }
 #storage:not([hidden]) + .preferences { margin-top: 0 }
-#shortcuts ul { max-height: 52dvh; overflow: auto; padding: 4px }
-#shortcuts li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line) }
-#shortcuts li > :first-child { flex: 1; min-width: 0; text-align: left; border: 0 }
-#shortcuts .external-file { display: flex; flex-wrap: wrap; gap: 10px; padding-block: 10px }
-#shortcuts form { text-align: right }
-#file-list li { gap: 6px; border-radius: 8px }
-#file-list li:hover { background: color-mix(in srgb, var(--paper) 75%, transparent) }
-#file-list button:not(.star) { flex: 1; min-width: 0; padding-block: 9px; min-height: 46px; font-size: .95rem }
-:is(#file-list, #subject-grid, #shortcuts) button.star {
+#shortcuts .planner-heading { margin-bottom: 16px }
+#shortcut-empty {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: min(45vh, 360px);
+    text-align: center;
+}
+#shortcut-empty svg { width: 30px; height: 30px; color: var(--accent) }
+#shortcuts .external-file { display: flex; flex: 1; flex-wrap: wrap; gap: 10px; padding-block: 10px }
+.file-list li { gap: 6px; border-radius: 8px }
+.file-list li:hover { background: color-mix(in srgb, var(--paper) 75%, transparent) }
+.file-list button:not(.star) { flex: 1; min-width: 0; padding-block: 9px; min-height: 46px; font-size: .95rem }
+:is(.file-list, #subject-grid, #shortcuts) button.star {
     display: grid;
     place-items: center;
     flex: none;
@@ -577,7 +590,7 @@ body:has(#pdf-viewer:not([hidden])) main {
     border: 0;
     background: transparent;
 }
-:is(#file-list, #subject-grid, #shortcuts) button.star:hover { background: var(--tint) }
+:is(.file-list, #subject-grid, #shortcuts) button.star:hover { background: var(--tint) }
 .star[aria-pressed=true] svg { color: var(--accent); fill: currentColor }
 aside button[aria-current=page] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent) }
 dialog { box-shadow: 0 20px 70px #08082833 }
@@ -591,4 +604,37 @@ dialog { box-shadow: 0 20px 70px #08082833 }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important }
+}
+
+
+#settings .preferences-panel {
+    width: min(230px, calc(100vw - 24px));
+    max-height: 65dvh;
+    overflow-y: auto;
+}
+#theme-options, #accent-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+}
+#theme-options legend, #accent-options legend { padding-inline: 4px }
+#theme-options button, #accent-options button { justify-content: center; padding: 4px; min-height: 36px }
+#theme-options button::after, #accent-options button::after { content: none }
+#theme-options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--accent) }
+#accent-options button span {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: transparent;
+    border: 1px solid var(--accent-light);
+    background: var(--accent-pastel);
+}
+#accent-options button[aria-pressed=true] span { color: #202337 }
+@media (min-width: 721px) {
+    #settings .preferences-panel { right: auto; left: 0 }
 }

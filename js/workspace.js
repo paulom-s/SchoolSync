@@ -30,8 +30,7 @@ function validWorkspace(name, value) {
             && (value.defaultImportWorkspaceId === null || isLibraryId(value.defaultImportWorkspaceId));
     }
     if (name !== "preferences") return value?.version === 1 && validPlanner(name, value);
-    if (value?.version !== 2 || !hasLibraryKeys(value, ["version", "icons", "starred"])
-        || !validShortcuts(value.starred)
+    if (value?.version !== 1 || !hasLibraryKeys(value, ["version", "icons"])
         || !value.icons || typeof value.icons !== "object" || Array.isArray(value.icons)) return false;
     for (const [id, icon] of Object.entries(value.icons)) {
         if (!isLibraryId(id) || typeof icon !== "string" || !isSubjectEmoji(icon)) return false;
@@ -147,7 +146,6 @@ async function workspaceBase(owner, root, name) {
 // Update labels and lock controls that could change the current write target.
 function updateDefaultButtons(owner) {
     const busy = owner.workspaceBusy || owner.catalogLoading || owner.importSelectionBusy || owner.uploading;
-    for (const action of document.querySelectorAll("[data-star]")) action.disabled = Boolean(busy);
     const prefs = owner.globalPrefs;
     const levelId = owner.level?.id;
     const defaultId = prefs?.defaultWorkspaceId;
@@ -191,12 +189,10 @@ function workspaceSummary(owner) {
 // Keep local-only choices separate from verified Drive versions.
 function preferenceValue(owner, name, record) {
     const local = readLocalLibraryValue(workspaceKey(owner, name === "global" ? "globalLocal" : "local"));
-    if (!record.editable && validWorkspace(name, local)) {
-        return name === "global" ? local : { ...local, starred: record.data?.starred ?? [] };
-    }
+    if (!record.editable && validWorkspace(name, local)) return local;
     return record.data ?? (name === "global"
         ? { version: 2, theme: "system", defaultWorkspaceId: null, defaultImportWorkspaceId: null }
-        : { version: 2, icons: {}, starred: [] });
+        : { version: 1, icons: {} });
 }
 
 // Inspect one scope with a named listing per parent, never traversing academic content.
@@ -324,7 +320,7 @@ async function refreshWorkspace(owner, startup = false, requested = undefined) {
             showAppearance(owner, preferenceValue(owner, "preferences", owner.workspace.preferences));
             setShortcutScope(owner);
             showPlannerLinks();
-        } else showAppearance(owner, { version: 2, icons: {}, starred: [] });
+        } else showAppearance(owner, { version: 1, icons: {} });
         const preferred = owner.globalPrefs.defaultImportWorkspaceId;
         // Ignore missing defaults without silently changing the stored preference.
         const target = levels.find(item => item.id === preferred) ?? level ?? levels[0];
@@ -343,7 +339,7 @@ async function refreshWorkspace(owner, startup = false, requested = undefined) {
             setShortcutScope(null);
             owner.level = null;
             owner.workspace = { global: owner.workspace.global };
-            owner.appearance = { version: 2, icons: {}, starred: [] };
+            owner.appearance = { version: 1, icons: {} };
             resetPlanner();
             await listFolderContents([owner.root]);
             if (isSessionActive(owner)) syncStatus.textContent = error.message;
@@ -609,9 +605,12 @@ workspaceSetup.addEventListener("click", async () => {
     }
 });
 
-const shortcutDialog = document.getElementById("shortcuts");
-const shortcutStatus = shortcutDialog.querySelector("p");
-const shortcutList = shortcutDialog.querySelector("ul");
+const shortcuts = document.getElementById("shortcuts");
+const clearRecent = document.getElementById("clear-recent");
+const shortcutTitle = document.getElementById("shortcut-title");
+const shortcutStatus = document.getElementById("shortcut-status");
+const shortcutEmpty = document.getElementById("shortcut-empty");
+const shortcutList = shortcuts.querySelector("ul");
 const starredButton = document.getElementById("nav-starred");
 const recentButton = document.getElementById("nav-recent");
 const recentLimit = 20;
@@ -631,12 +630,15 @@ function validShortcuts(items, recent = false) {
 
 // Clear private rows and invalidate pending lookups on workspace changes.
 function setShortcutScope(owner) {
-    shortcutDialog.close();
+    leaveShortcuts();
     shortcutList.replaceChildren();
     shortcutStatus.textContent = "";
     starredButton.hidden = recentButton.hidden = !owner;
     if (!owner) return;
     const recent = readLocalLibraryValue(workspaceKey(owner, "recent"));
+    const starred = readLocalLibraryValue(workspaceKey(owner, "starred"));
+    owner.starred = validShortcuts(starred) ? starred : [];
+    owner.starStorageFailed = false;
     owner.shortcutNames = new Map();
     owner.recent = validShortcuts(recent, true) ? recent : [];
 }
@@ -648,55 +650,76 @@ function rememberDocument(owner, file, levelId) {
     const others = owner.recent.filter(item => item.id !== file.id);
     owner.recent = [{ id: file.id, name: file.name, folder: false }, ...others].slice(0, recentLimit);
     cacheWorkspace(owner, "recent", owner.recent);
+    if (!shortcuts.hidden && recentButton.hasAttribute("aria-current")) {
+        // Keep the existing link or reader trigger when moving its row.
+        const row = Array.from(shortcutList.children).find(
+            // A recent row is identified by its Drive ID.
+            entry => entry.dataset.shortcutId === file.id
+        );
+        if (row && row !== shortcutList.firstElementChild) {
+            const focused = row.contains(document.activeElement) ? document.activeElement : null;
+            shortcutList.prepend(row);
+            focused?.focus();
+        }
+    }
 }
 
-// Reflect confirmed Drive state on every visible copy of the action.
+// Update the pressed state for every visible copy of the action.
 function updateStar(button, item) {
     // Match by identity even when a label changed.
-    const starred = session.appearance.starred.some(entry => entry.id === item.id);
+    const starred = session.starred.some(entry => entry.id === item.id);
     button.setAttribute("aria-pressed", String(starred));
     button.setAttribute("aria-label", "Star " + item.name);
     button.title = starred ? "Unstar" : "Star";
 }
 
-// Keep the icon overrides and favorites in the same version-checked write.
+// Keep the star control available even with read-only Drive access.
 function addStar(row, file, levelId) {
     const owner = session;
     if (!levelId || levelId !== owner.level?.id || !owner.shortcutNames) return;
     owner.shortcutNames.set(file.id, file.name);
-    if (!owner.workspace?.preferences?.editable) return;
     const item = { id: file.id, name: file.name, folder: file.folder ?? file.mimeType === folderMimeType };
     const button = document.createElement("button");
     button.className = "star";
     button.dataset.star = item.id;
     button.append(starredButton.querySelector("svg").cloneNode(true));
     updateStar(button, item);
-    // Only change the pressed state after verified readback.
-    button.addEventListener("click", async () => {
-        if (!isSessionActive(owner) || owner.level?.id !== levelId || owner.workspaceBusy) return;
-        const next = structuredClone(owner.appearance);
-        // Remove a stale reference without needing access to its target.
-        const index = next.starred.findIndex(entry => entry.id === item.id);
-        if (index < 0) next.starred.unshift(item);
-        else next.starred.splice(index, 1);
-        const status = shortcutDialog.open ? shortcutStatus : syncStatus;
-        status.textContent = "Saving…";
-        try {
-            await saveWorkspace(owner, "preferences", next, owner.workspace.preferences);
-            if (!isSessionActive(owner) || owner.level?.id !== levelId) return;
-            owner.appearance = next;
-            for (const action of document.querySelectorAll("[data-star]")) {
-                if (action.dataset.star === item.id) updateStar(action, item);
-            }
-            if (shortcutDialog.open && shortcutDialog.dataset.recent === "false") {
-                showShortcuts(starredButton);
-                shortcutDialog.querySelector("button").focus();
-            }
-        } catch (error) {
-            if (isSessionActive(owner)) status.textContent = "Star change not confirmed. " + error.message;
+    // Toggle the latest local list and leave Drive untouched.
+    button.addEventListener("click", () => {
+        if (!isSessionActive(owner) || owner.level?.id !== levelId) return;
+        const key = workspaceKey(owner, "starred");
+        const stored = !owner.starStorageFailed && readLocalLibraryValue(key);
+        const items = validShortcuts(stored) ? stored : owner.starred;
+        const next = button.getAttribute("aria-pressed") === "true"
+            // Remove stale references by ID even if the file is unavailable.
+            ? items.filter(entry => entry.id !== item.id)
+            // Keep at most one entry per Drive item.
+            : [item, ...items.filter(entry => entry.id !== item.id)];
+        owner.starred = next;
+        owner.starStorageFailed = !cacheWorkspace(owner, "starred", next);
+        for (const action of document.querySelectorAll("[data-star]")) {
+            updateStar(action, { id: action.dataset.star, name: owner.shortcutNames.get(action.dataset.star) });
         }
+        if (!shortcuts.hidden && shortcutList.contains(button) && starredButton.hasAttribute("aria-current")) {
+            const nextRow = row.nextElementSibling ?? row.previousElementSibling;
+            row.remove();
+            shortcutEmpty.hidden = Boolean(shortcutList.children.length);
+            (nextRow?.querySelector(".star") ?? shortcutTitle).focus();
+        }
+        if (owner.starStorageFailed) (shortcuts.hidden ? syncStatus : shortcutStatus).textContent = "Browser storage unavailable. Stars are temporary.";
     });
     row.append(button);
+}
+
+// Restore the file browser when leaving a shortcut page.
+function leaveShortcuts() {
+    if (shortcuts.hidden) return;
+    shortcuts.hidden = true;
+    searchRequest++;
+    starredButton.removeAttribute("aria-current");
+    recentButton.removeAttribute("aria-current");
+    closeDocumentImportButton.setAttribute("aria-current", "page");
+    documentBrowser.hidden = false;
 }
 
 // Resolve only the chosen item, refusing paths outside this workspace.
@@ -706,58 +729,98 @@ async function openShortcut(owner, item, button) {
     shortcutStatus.textContent = "Checking Drive…";
     try {
         const path = await resolveSearchPath(owner, item, request, shortcutStatus);
-        if (request !== searchRequest || !button.isConnected || !shortcutDialog.open || !isSessionActive(owner) || owner.level !== level) return;
+        if (request !== searchRequest || !button.isConnected || shortcuts.hidden || !isSessionActive(owner) || owner.level !== level) return;
         if (!path || path.length < 3 || path[1].id !== level.id) {
             shortcutStatus.textContent = "Item unavailable in this workspace.";
             return;
         }
         const file = path.at(-1);
         owner.shortcutNames.set(file.id, file.name);
+        button.textContent = file.name;
         shortcutStatus.textContent = "";
-        if (!item.folder && (!viewerKind(file) || file.capabilities?.canDownload === false)) {
+        if (item.folder) {
+            leaveShortcuts();
+            await listFolderContents(path);
+            if (!shortcuts.hidden || !isSessionActive(owner) || documentBrowser.hidden) return;
+            document.getElementById("back-button").focus();
+        } else if (viewerKind(file) && file.capabilities?.canDownload !== false) {
+            openDocument(file, button, level.id);
+        } else {
             const actions = document.createElement("div");
             renderFileActions(actions, file, level.id);
             button.replaceWith(actions);
-            actions.querySelector("a")?.focus();
-            return;
+            (actions.querySelector("a") ?? shortcutTitle).focus();
         }
-        const trigger = shortcutDialog.dataset.recent === "true" ? recentButton : starredButton;
-        shortcutDialog.close();
-        if (activePdf || owner.plannerPage || !importForm.hidden) closeDocumentImportButton.click();
-        if (item.folder) await listFolderContents(path);
-        else openDocument(file, trigger, level.id);
     } catch (error) {
         if (request === searchRequest && isSessionActive(owner)) shortcutStatus.textContent = error.message;
     }
 }
 
-// Render saved names immediately without fetching every item's metadata.
+// Render saved names without fetching every item's metadata.
 function showShortcuts(source) {
     const owner = session;
-    if (!owner?.level || !owner.appearance) return;
+    if (!isSessionActive(owner) || !owner.level || !owner.starred || owner.workspaceBusy) return;
+    closePdf();
+    leavePlanner();
+    leaveShortcuts();
+    navigationRequest++;
+    navigationController?.abort();
+    searchRequest++;
+    importForm.hidden = documentBrowser.hidden = true;
+    openDocumentImportButton.removeAttribute("aria-current");
+    closeDocumentImportButton.removeAttribute("aria-current");
+    source.setAttribute("aria-current", "page");
     const recent = source === recentButton;
-    const items = recent ? owner.recent : owner.appearance.starred;
-    shortcutDialog.dataset.recent = String(recent);
-    document.getElementById("shortcut-title").textContent = source.textContent;
+    const items = recent ? owner.recent : owner.starred;
+    clearRecent.hidden = !recent;
+    clearRecent.disabled = !items.length;
+    shortcutTitle.textContent = source.textContent;
     shortcutList.replaceChildren();
-    shortcutStatus.textContent = items.length ? "" : recent ? "No recent files on this device." : "No starred items.";
-    if (!recent && !owner.workspace.preferences?.editable) shortcutStatus.textContent += " Editing stars requires workspace write access.";
+    shortcutStatus.textContent = "";
+    shortcutEmpty.hidden = Boolean(items.length);
+    shortcutEmpty.replaceChildren(source.querySelector("svg").cloneNode(true));
+    const message = document.createElement("p");
+    message.textContent = recent ? "No recent files yet" : "No starred items yet";
+    shortcutEmpty.append(message);
     for (const saved of items) {
         const item = { ...saved, name: owner.shortcutNames.get(saved.id) ?? saved.name };
         const row = document.createElement("li");
+        row.dataset.shortcutId = item.id;
+        if (item.folder) row.className = "folder";
         const button = document.createElement("button");
-        button.textContent = (item.folder ? "Folder · " : "") + item.name;
+        button.textContent = item.name;
         // Check the current name, permissions and parents on demand.
         button.addEventListener("click", () => openShortcut(owner, item, button));
         row.append(button);
         if (!recent) addStar(row, item, owner.level.id);
         shortcutList.append(row);
     }
-    if (!shortcutDialog.open) shortcutDialog.showModal();
+    shortcuts.hidden = false;
+    shortcutTitle.focus();
 }
 
-// Open the corresponding workspace collection.
 for (const source of [starredButton, recentButton]) {
-    // Keep the sidebar control as the dialog's return focus.
+    // Open the matching page from the workspace navigation.
     source.addEventListener("click", () => showShortcuts(source));
 }
+
+
+// Clear only the selected workspace's local reading history.
+clearRecent.addEventListener("click", () => {
+    const owner = session;
+    if (!isSessionActive(owner) || !owner.level || !owner.recent?.length
+        || shortcuts.hidden || !recentButton.hasAttribute("aria-current")) return;
+    try {
+        localStorage.removeItem(workspaceKey(owner, "recent"));
+    } catch {
+        shortcutStatus.textContent = "Could not clear recent files. Browser storage is unavailable.";
+        return;
+    }
+    owner.recent = [];
+    searchRequest++;
+    shortcutList.replaceChildren();
+    shortcutStatus.textContent = "";
+    shortcutEmpty.hidden = false;
+    clearRecent.disabled = true;
+    shortcutTitle.focus();
+});

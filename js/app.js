@@ -262,9 +262,7 @@ function syncGoogleCloudConfig(event) {
     }
 }
 
-const preferencesMenus = document.querySelectorAll(".preferences-menu");
-const themeMenu = document.getElementById("theme-menu");
-const themeSummary = themeMenu.querySelector("summary");
+const settingsMenu = document.getElementById("settings");
 const themeControls = document.getElementById("theme-options");
 const themeOptions = themeControls.querySelectorAll("[data-theme-option]");
 const folderStatus = document.getElementById("folder-status");
@@ -278,10 +276,6 @@ function applyTheme(value) {
     for (const option of themeOptions) {
         const active = option.dataset.themeOption === theme;
         option.setAttribute("aria-pressed", active);
-        if (active) {
-            document.getElementById("active-theme").textContent = option.textContent;
-            themeSummary.setAttribute("aria-label", "Theme: " + option.textContent);
-        }
     }
 }
 
@@ -295,8 +289,8 @@ try {
 themeControls.addEventListener("click", event => {
     const theme = event.target.closest("button")?.dataset.themeOption;
     if (!theme || themeControls.disabled) return;
-    themeMenu.open = false;
-    themeSummary.focus();
+    settingsMenu.open = false;
+    settingsMenu.querySelector("summary").focus();
     applyTheme(theme);
     if (session?.rootFolderId) {
         changeAppearance(null, theme);
@@ -309,14 +303,52 @@ themeControls.addEventListener("click", event => {
     }
 });
 
+const accentControls = document.getElementById("accent-options");
+const accentOptions = accentControls.querySelectorAll("[data-accent-option]");
+let favicon = document.querySelector('link[rel="icon"]');
+
+// Use predefined CSS palettes and standalone same-origin SVG icons.
+function applyAccent(value) {
+    // Match only the options shipped with the application.
+    const selected = Array.from(accentOptions).some(option => option.dataset.accentOption === value)
+        ? value : "lavender";
+    document.documentElement.dataset.accent = selected;
+    const iconPath = selected === "lavender" ? "favicon.svg" : "icons/favicon-" + selected + ".svg";
+    if (favicon.getAttribute("href") !== iconPath) {
+        const icon = favicon.cloneNode(false);
+        icon.href = iconPath;
+        favicon.replaceWith(icon);
+        favicon = icon;
+    }
+    for (const option of accentOptions) {
+        option.setAttribute("aria-pressed", String(option.dataset.accentOption === selected));
+    }
+}
+
+try {
+    applyAccent(localStorage.getItem("schoolsync.accent"));
+} catch {
+    applyAccent("lavender");
+}
+
+// Save the accent for this browser, including when signed out.
+accentControls.addEventListener("click", event => {
+    const value = event.target.closest("button")?.dataset.accentOption;
+    if (!value) return;
+    applyAccent(value);
+    try {
+        localStorage.setItem("schoolsync.accent", value);
+    } catch {
+        // The current page still uses the selected accent.
+    }
+});
+
 cloudSetup.addEventListener("click", openGoogleCloudSettings);
 
-// Keep at most one sidebar menu open and dismiss it when clicking outside.
+// Dismiss Settings on outside clicks and after choosing an action.
 document.addEventListener("click", event => {
-    const trigger = event.target.closest(".preferences-menu > summary");
-    for (const menu of preferencesMenus) {
-        if (menu !== trigger?.parentElement) menu.open = false;
-    }
+    if (!settingsMenu.contains(event.target) || (event.target.closest(".preferences-panel button")
+        && !accentControls.contains(event.target))) settingsMenu.open = false;
 });
 
 // Support keyboard dismissal without interfering with native dialogs.

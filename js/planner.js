@@ -108,6 +108,7 @@ for (const name of plannerPages) {
     link.addEventListener("click", () => {
         if (!isSessionActive(session)) return;
         closePdf();
+        leaveShortcuts();
         leavePlanner();
         importForm.hidden = documentBrowser.hidden = true;
         openDocumentImportButton.removeAttribute("aria-current");

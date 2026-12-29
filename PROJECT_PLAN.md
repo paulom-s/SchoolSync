@@ -58,7 +58,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Accept direct Drive, Google Docs, Sheets and Slides index URLs and verify a selected item's live ancestry before opening it in the document viewer, library browser or permission-aware Drive actions. Search does not read document contents or scan the folder tree.
 
 ### 5. Interface
-- Show Starred and Recent files for the selected year. Use verified workspace preference writes for stars, including removal of inaccessible references. Read-only sessions show Drive stars independently of local icon overrides. Keep the 20 most recent distinct successful previews and external opens under `schoolsync.workspace.<permissionId>.<rootId>.level.<workspaceId>.recent` in localStorage. Store only ID, name and a false folder flag.
+- Show Recent files and Starred as workspace pages. Store favorites and the 20 most recent distinct successful previews and external opens under `schoolsync.workspace.<permissionId>.<rootId>.level.<workspaceId>.starred` and `.recent` in localStorage. Each entry has a unique ID, last known name and folder flag. Starring works with read-only Drive access. The Recent files header clears only the active workspace’s local history.
+- Keep six preset accent colors under **Settings**, with lavender purple as the default. Store the choice under `schoolsync.accent` and apply it to the interface and same-origin SVG favicon independently of the Drive session.
 - Render stored labels without background requests. On selection verify live ancestry, type and trash status through search navigation. Use current names and links, reject moves outside the selected year and retain unavailable references until removed or evicted. Display account usage and optional capacity from the shared account lookup. Hide missing usage and clear the indicator on disconnect.
 - Use a sidebar on desktop and top navigation at 720px and below. The workspace selector uses live direct levels and excludes hidden and resource folders. Breadcrumbs navigate ancestors. Returning from imports preserves the folder and form state.
 - Render direct subject folders in a grid using the manifest discovery rules. Keep chapters, nested folders and files in the list. Use neutral folder icons with a distinct stack for .Ressources. Emoji overrides follow the folder ID, including after renames.
@@ -116,7 +117,7 @@ Use these current UTF-8 JSON schemas. Each workspace is a visible direct level f
 | Path | Fields and semantics |
 | --- | --- |
 | `__system/preferences.json` | `version: 2`, `theme` (system, light or dark), `defaultWorkspaceId` and `defaultImportWorkspaceId` (Drive folder ID or null). |
-| `<workspace>/__system/preferences.json` | `version: 2`, `icons` mapping Drive subject folder IDs to single emoji graphemes and `starred` (initially empty array of objects with unique Drive `id`, last saved `name` and boolean `folder`). |
+| `<workspace>/__system/preferences.json` | `version: 1` and `icons` mapping Drive subject folder IDs to single emoji graphemes. |
 | `<workspace>/__planner/timetable.json` | `version: 1`, `referenceMonday` (ISO date of a week A Monday or null until configured), `lessons` (array of recurring series). |
 | `<workspace>/__planner/tasks.json` | `version: 1`, `entries` (array of tasks, events and notes). |
 
@@ -198,7 +199,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] AI import-processing shortcut.
 - [x] Workspace write confirmation verified on the owner’s real Drive.
 - [x] MIT license for SchoolSync.
-- [x] Workspace stars, local recent files, Drive storage and updated light and dark themes.
+- [x] Local starred items and recent files, Drive storage and customizable light and dark accents.
 
 ### Remaining (priority order)
 
@@ -206,6 +207,6 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, workspace conflict detection and account isolation on real Drive.
-- [ ] Validate cross-device stars, recent file isolation and storage quotas on real Drive.
+- [ ] Validate shortcut navigation, isolation and storage quotas with authorized Drive accounts.
 - [ ] Review licensing, privacy information and Google API policies before stable release.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.

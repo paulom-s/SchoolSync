@@ -240,6 +240,7 @@ openDocumentImportButton.addEventListener("click", () => {
         || (requestSession.canUpload && !requestSession.rootFolderId)) {
         return;
     }
+    leaveShortcuts();
     leavePlanner();
     if (!importSubject.value && !requestSession.workspaceBusy) {
         const preferred = requestSession.globalPrefs?.defaultImportWorkspaceId;
@@ -271,6 +272,11 @@ document.getElementById("grant-import-permissions").addEventListener("click", ()
 
 // Return to the same folder without resetting a selection or an active import.
 closeDocumentImportButton.addEventListener("click", () => {
+    if (!shortcuts.hidden) {
+        closePdf();
+        leaveShortcuts();
+        return;
+    }
     if (activePdf) return closePdf();
     if (session?.plannerPage) return leavePlanner();
     if (importForm.hidden) {
