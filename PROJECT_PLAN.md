@@ -1,7 +1,7 @@
 # SchoolSync — Project plan (V3.2)
 
 ## Purpose
-A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. SchoolSync is available as a functional beta through individual Google Cloud configuration and private Drive libraries. OAuth access remains subject to each project's Google authorization settings. Updates may cause incompatible changes or data loss; final security and reliability validation is pending.
+A personal school library for browsing, importing, organizing and searching course documents. Google Drive remains the source of truth. A compatible AI assistant assists with course processing and learning on demand. SchoolSync is feature-complete and available as a functional beta through individual Google Cloud configuration and private Drive libraries. OAuth access remains subject to each project's Google authorization settings. Updates may cause incompatible changes or data loss; final security and reliability validation is pending.
 
 ## Architecture
 - Support current schemas only during development; no legacy compatibility or migration mechanisms. Retain safe recovery for current-format operations.
@@ -151,7 +151,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - Import success is displayed only after verification and cleanup. Regular-only imports do not read the preserved registry.
 - Internal instruction and index names beginning with `__` are hidden from library navigation.
 
-## Remaining implementation checks
+## Remaining validation checks
 - [x] Bounded read retries validated with targeted simulations; live rate-limit behavior has not been tested.
 - [x] Explicit Google access revocation manually validated.
 - [x] Full and partial OAuth consent, manual sign-in after reload or expiration, notice visibility and preference removal on revocation validated.

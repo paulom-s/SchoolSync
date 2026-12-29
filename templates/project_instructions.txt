@@ -31,4 +31,3 @@ and import_config.json unchanged. Never permanently delete Drive items.
 Prioritize existing documents, avoid duplicates and preserve the organization.
 Verify requested actions and report inaccessible instructions, uncertainties
 and failures. Keep responses concise and avoid unnecessary operations.
-Adapt reasoning effort to task complexity while maintaining accuracy.

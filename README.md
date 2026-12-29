@@ -4,7 +4,7 @@ A personal school library in Google Drive, with a browser-based document reader,
 
 **[🌐 Open SchoolSync](https://paulom-s.github.io/SchoolSync/)**
 
-> **Beta — functional, under active development.** Updates may introduce bugs or incompatible changes and could cause data loss. Security safeguards are implemented, but the final security audit and real-Drive validation are incomplete; security and reliability are not guaranteed. Keep backups, avoid sensitive data and concurrent writes from different devices.
+> **Beta — feature-complete, pending final validation and security audit.** Updates may introduce bugs or incompatible changes and could cause data loss. Security safeguards are implemented, but the final security audit and real-Drive validation are incomplete; security and reliability are not guaranteed. Keep backups, avoid sensitive data and concurrent writes from different devices.
 
 ## ✨ Features
 
