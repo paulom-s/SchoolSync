@@ -138,16 +138,21 @@ async function identifyLibraryAccount(requestSession) {
     if (requestSession.accountId) {
         return requestSession.accountId;
     }
-    const lookup = requestSession.accountLookup ??= readDrive(`${driveApi}/about?fields=user(permissionId)`,
-        requestSession, "json", "Could not identify the Google Drive account");
-    const info = await lookup;
-    if (requestSession.accountLookup === lookup) requestSession.accountLookup = null;
-    const id = info?.user?.permissionId;
-    if (isSessionActive(requestSession) && isLibraryId(id)) {
-        requestSession.accountId = id;
-        return id;
-    }
-    return null;
+    requestSession.accountLookup ??= readDrive(`${driveApi}/about?fields=user(permissionId)`,
+        requestSession, "json", "Could not identify the Google Drive account").then(
+        // Publish the verified identity once, even when several features await the lookup.
+        info => {
+            if (!isSessionActive(requestSession)) return null;
+            const id = info?.user?.permissionId;
+            requestSession.accountId = isLibraryId(id) ? id : null;
+            syncAssistantAvailability();
+            return requestSession.accountId;
+        }
+    ).finally(
+        // Let existing workspace refreshes retry a failed lookup.
+        () => { requestSession.accountLookup = null; }
+    );
+    return requestSession.accountLookup;
 }
 
 

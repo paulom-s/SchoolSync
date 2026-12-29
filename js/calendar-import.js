@@ -151,7 +151,7 @@ calendarPicker.addEventListener("change", async () => {
         if (isSessionActive(owner) && owner.workspace.timetable === record) plannerStatus.textContent = error.message;
     }
 });
-// Do not abandon a pending conditional write.
+// Do not abandon a save while its result is being verified.
 calendarPreview.addEventListener("cancel", event => {
     if (session?.workspaceBusy) event.preventDefault();
 });

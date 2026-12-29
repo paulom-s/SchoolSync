@@ -59,8 +59,12 @@ function showAppearance(owner, value) {
 function resetWorkspace(owner) {
     owner?.workspacePicker?.dispose();
     workspaceDefault.hidden = true;
-    themeSelect.disabled = false;
-    workspaceSetup.hidden = workspaceReload.hidden = true;
+    workspaceDefault.disabled = true;
+    clearWorkspaceDefault.hidden = true;
+    clearWorkspaceDefault.disabled = true;
+    themeControls.disabled = false;
+    workspaceSetup.hidden = true;
+    workspaceReload.disabled = true;
     syncStatus.textContent = "";
     try {
         applyTheme(localStorage.getItem("schoolsync.theme"));
@@ -117,6 +121,7 @@ async function loadWorkspaceFile(owner, name, parent, file) {
 }
 
 const workspaceDefault = document.getElementById("workspace-default");
+const clearWorkspaceDefault = document.getElementById("clear-workspace-default");
 const importDefault = document.getElementById("import-default");
 
 // Resolve fixed filenames independently of folder names supplied by Drive.
@@ -142,14 +147,18 @@ async function workspaceBase(owner, root, name) {
 function updateDefaultButtons(owner) {
     const busy = owner.workspaceBusy || owner.catalogLoading || owner.importSelectionBusy || owner.uploading;
     const prefs = owner.globalPrefs;
-    workspaceDefault.hidden = !prefs;
-    workspaceDefault.disabled = importDefault.disabled = Boolean(busy || !prefs);
-    workspaceDefault.textContent = owner.level && prefs?.defaultWorkspaceId !== owner.level.id
-        ? "Set default workspace" : "Clear default workspace";
-    workspaceDefault.disabled ||= !owner.level && !prefs?.defaultWorkspaceId;
+    const levelId = owner.level?.id;
+    const defaultId = prefs?.defaultWorkspaceId;
+    const canChangeDefault = Boolean(owner.root && prefs && !busy);
+    workspaceDefault.hidden = !canChangeDefault || !levelId || levelId === defaultId;
+    workspaceDefault.disabled = workspaceDefault.hidden;
+    clearWorkspaceDefault.hidden = !canChangeDefault || !defaultId;
+    clearWorkspaceDefault.disabled = clearWorkspaceDefault.hidden;
+    importDefault.disabled = Boolean(busy || !prefs);
     importDefault.textContent = prefs?.defaultImportWorkspaceId === importLevel.value ? "Use active workspace" : "Remember for imports";
     importDefault.disabled ||= !importLevel.value;
-    workspaceSetup.disabled = workspaceReload.disabled = themeSelect.disabled = Boolean(busy);
+    workspaceSetup.disabled = themeControls.disabled = Boolean(busy);
+    workspaceReload.disabled = Boolean(busy || !owner.rootFolderId);
     importLevel.disabled = Boolean(busy || !importLevel.options.length);
     refreshSubjects.disabled = Boolean(busy);
     document.getElementById("configure-subjects").disabled = importLevel.disabled;
@@ -261,10 +270,9 @@ async function inspectWorkspaceScope(owner, base, global) {
 
 // Serialize switches with writes, clearing the previous planner before starting any reads.
 async function refreshWorkspace(owner, startup = false, requested = undefined) {
-    if (!owner || owner.workspaceBusy || owner.uploading || owner.catalogLoading || owner.importSelectionBusy || !isSessionActive(owner)) return;
+    if (!owner?.rootFolderId || owner.workspaceBusy || owner.uploading || owner.catalogLoading || owner.importSelectionBusy || !isSessionActive(owner)) return;
     owner.workspaceBusy = true;
     const switching = requested !== undefined;
-    workspaceReload.hidden = false;
     updateDefaultButtons(owner);
     syncStatus.textContent = "Reading workspace…";
     const previous = owner.level?.id;
@@ -343,37 +351,103 @@ async function refreshWorkspace(owner, startup = false, requested = undefined) {
     }
 }
 
-// Compare a fresh metadata snapshot and require a conditional write on that exact revision.
+// Report the failing request or response format without exposing Drive data.
+async function readWorkspaceWriteResponse(owner, url, options, format, step) {
+    let response;
+    try {
+        response = await fetchAuthenticatedDrive(url, owner, options, syncStatus);
+    } catch {
+        throw new Error(step + ": Drive request failed. Refresh workspace.");
+    }
+    if (!response.ok) throw new Error(`${step}: Drive returned HTTP ${response.status}. Refresh workspace.`);
+    try {
+        return await response[format]();
+    } catch {
+        throw new Error(step + ": Drive response could not be read as " + format.toUpperCase() + ". Refresh workspace.");
+    }
+}
+
+// Check each part of the uncached revision against the workspace schema and verified file identity.
+async function verifyWorkspaceRevision(owner, name, fileId, parentId, preWriteVersion, patchVersion) {
+    const afterWrite = patchVersion !== undefined;
+    const step = afterWrite ? "Post-write metadata" : "Pre-write metadata";
+    const verified = await readWorkspaceWriteResponse(owner, `${driveApi}/files/${fileId}?fields=${initializationFields}`,
+        { cache: "no-store" }, "json", step);
+    let issue;
+    if (!isSessionActive(owner)) issue = "Drive session ended";
+    else if (!verified || typeof verified !== "object" || Array.isArray(verified)) issue = "file metadata is missing";
+    else if (verified.id !== fileId) issue = "file ID does not match";
+    else if (typeof verified.version !== "string" || !/^\d+$/.test(verified.version)) issue = "file version is missing or invalid";
+    else if (!afterWrite && verified.version !== preWriteVersion) {
+        issue = "file changed since it was loaded";
+    } else if (afterWrite && BigInt(verified.version) < BigInt(patchVersion)) {
+        issue = "Drive returned metadata older than the saved version";
+    } else if (verified.trashed !== false) issue = "file is trashed or its trash status is unknown";
+    else if (verified.isAppAuthorized !== true) issue = "app authorization is missing";
+    else if (verified.capabilities?.canEdit !== true) issue = "edit permission is missing";
+    else if (!Array.isArray(verified.parents) || verified.parents.length !== 1) issue = "file does not have one verified parent";
+    else if (verified.parents[0] !== parentId) issue = "file parent does not match";
+    else if (verified.name !== workspaceFilename(name)) issue = "file name does not match";
+    else if (verified.mimeType !== "application/json") issue = "file MIME type is not JSON";
+    if (issue) throw new Error(`${step}: ${issue}. Refresh workspace.`);
+    return verified;
+}
+
+// Serialize same-profile edits and detect Drive changes without assuming a cross-device lock.
 async function saveWorkspace(owner, name, data, expected) {
     const record = owner.workspace?.[name];
     if (!Object.hasOwn(workspacePaths, name) || !record?.editable || record !== expected || owner.workspaceBusy
+        || !isSessionActive(owner) || !isLibraryId(owner.accountId)
         || !validWorkspace(name, data)) throw new Error("Cannot save. Check access and refresh the workspace.");
+    if (record.writeUnconfirmed) throw new Error("Previous write not confirmed. Refresh workspace before editing again.");
     if (JSON.stringify(record.data) === JSON.stringify(data)) return;
+    if (!navigator.locks) throw new Error("Saving workspace changes requires Web Locks in a secure browser context.");
+
+    const { id: fileId, version: expectedVersion } = record.file ?? {};
+    if (!isLibraryId(fileId) || typeof expectedVersion !== "string" || !/^\d+$/.test(expectedVersion)) {
+        throw new Error(conflictMessage);
+    }
+
     owner.workspaceBusy = true;
     updateDefaultButtons(owner);
     syncStatus.textContent = "Saving " + name + "…";
     try {
-        const root = await workspaceRoot(owner);
-        const base = await workspaceBase(owner, root, name);
-        const parent = await workspaceChild(owner, base.id, workspacePaths[name], folderMimeType);
-        if (!parent || parent.id !== record.parent.id) throw new Error(conflictMessage);
-        const current = await workspaceChild(owner, parent.id, workspaceFilename(name), "application/json");
-        if (current?.id !== record.file.id || current.version !== record.file.version) throw new Error(conflictMessage);
-        const response = await fetchAuthenticatedDrive(`${driveApi}/files/${current.id}?fields=${initializationFields}`, owner, {}, syncStatus);
-        const tag = response.headers.get("ETag");
-        if (!response.ok || !tag || tag.startsWith("W/")) throw new Error("Cannot verify Drive revision. Changes were not sent.");
-        const verified = await response.json();
-        if (verified.version !== current.version || verified.id !== current.id || verified.trashed || !verified.isAppAuthorized
-            || !verified.capabilities?.canEdit || verified.parents?.length !== 1 || verified.parents[0] !== parent.id
-            || verified.name !== current.name || verified.mimeType !== current.mimeType) throw new Error(conflictMessage);
-        const result = await fetchAuthenticatedDrive(`${driveUploadApi}/files/${current.id}?uploadType=media&fields=id,version`,
-            owner, { method: "PATCH", headers: { "Content-Type": "application/json", "If-Match": tag }, body: JSON.stringify(data, null, 2) }, syncStatus);
-        if (!result.ok) throw new Error(result.status === 412 ? conflictMessage : "Write not confirmed. Refresh workspace.");
-        const saved = await result.json();
-        if (!saved.version || saved.id !== current.id || !isSessionActive(owner)) throw new Error(conflictMessage);
-        owner.workspace[name] = { ...record, data, file: { ...current, version: saved.version } };
-        cacheWorkspace(owner, name, { ...saved, data });
-        workspaceSummary(owner);
+        await navigator.locks.request(`schoolsync.workspace.write.${fileId}`, { signal: owner.controller.signal },
+            // Hold the lock from the live checks until the saved bytes and version are confirmed.
+            async () => {
+                const root = await workspaceRoot(owner);
+                const base = await workspaceBase(owner, root, name);
+                const parent = await workspaceChild(owner, base.id, workspacePaths[name], folderMimeType);
+                if (!parent || parent.id !== record.parent.id) throw new Error(conflictMessage);
+                const parentId = parent.id;
+                const current = await workspaceChild(owner, parentId, workspaceFilename(name), "application/json");
+                if (current?.id !== fileId) throw new Error(conflictMessage);
+                await verifyWorkspaceRevision(owner, name, fileId, parentId, expectedVersion);
+
+                const body = JSON.stringify(data, null, 2);
+                // Require a refresh before another save if the PATCH or its readback is uncertain.
+                record.writeUnconfirmed = true;
+                const saved = await readWorkspaceWriteResponse(owner,
+                    `${driveUploadApi}/files/${fileId}?uploadType=media&fields=id,version`,
+                    { method: "PATCH", headers: { "Content-Type": "application/json" }, body }, "json", "Write response");
+                if (saved?.id !== fileId) throw new Error("Write response: file ID does not match. Refresh workspace.");
+                if (typeof saved.version !== "string" || !/^\d+$/.test(saved.version)) {
+                    throw new Error("Write response: saved version is missing or invalid. Refresh workspace.");
+                }
+                if (BigInt(saved.version) <= BigInt(expectedVersion)) {
+                    throw new Error("Write response: saved version did not advance. Refresh workspace.");
+                }
+
+                const content = await readWorkspaceWriteResponse(owner, `${driveApi}/files/${fileId}?alt=media`,
+                    { cache: "no-store" }, "text", "Saved content");
+                if (content !== body) throw new Error("Saved content: bytes do not match the submitted data. Refresh workspace.");
+                const verified = await verifyWorkspaceRevision(owner, name, fileId, parentId, expectedVersion, saved.version);
+                record.writeUnconfirmed = false;
+                owner.workspace[name] = { ...record, data, file: verified };
+                cacheWorkspace(owner, name, { id: verified.id, version: verified.version, data });
+                workspaceSummary(owner);
+            }
+        );
     } catch (error) {
         if (isSessionActive(owner)) syncStatus.textContent = "Save not confirmed. " + error.message;
         throw error;
@@ -412,11 +486,12 @@ async function changeAppearance(id, value, field = "theme") {
     }
 }
 
-// Toggle startup and import defaults independently.
-workspaceDefault.addEventListener("click", () => {
-    const id = session.level?.id ?? null;
-    changeAppearance(null, session.globalPrefs.defaultWorkspaceId === id ? null : id, "defaultWorkspaceId");
-});
+// Save the selected workspace as the startup default.
+workspaceDefault.addEventListener("click", () => changeAppearance(null, session.level.id, "defaultWorkspaceId"));
+
+// Clear the saved startup default without changing the selected workspace.
+clearWorkspaceDefault.addEventListener("click", () => changeAppearance(null, null, "defaultWorkspaceId"));
+
 // Clearing this override makes future imports follow the selected workspace.
 importDefault.addEventListener("click", () => changeAppearance(null,
     session.globalPrefs.defaultImportWorkspaceId === importLevel.value ? null : importLevel.value, "defaultImportWorkspaceId"));

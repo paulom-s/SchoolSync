@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- The style hash allows the Google Picker dialog stylesheet. -->
+    <!-- The style hashes allow the verified Google Picker and Google Identity Services stylesheets. -->
     <meta http-equiv="Content-Security-Policy" content="
         default-src 'none';
         base-uri 'none';
         form-action 'none';
         object-src 'none';
         script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://apis.google.com/js/api.js https://apis.google.com/js/rpc.js https://apis.google.com/_/scs/abc-static/_/js/;
-        style-src 'self' https://accounts.google.com/gsi/style 'sha256-O5RJqRuy+/mksltO9mWs9LuNKQs/41ZS8QoMC9SP/Fg=';
+        style-src 'self' https://accounts.google.com/gsi/style 'sha256-O5RJqRuy+/mksltO9mWs9LuNKQs/41ZS8QoMC9SP/Fg=' 'sha256-XK7RzFyLTTNIa7i/q0MboN4v9nTZbxnn4RyrujogKrg=';
         connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/;
         frame-src https://accounts.google.com/gsi/ https://docs.google.com/picker https://docs.google.com/picker/;
         worker-src 'self';
@@ -18,14 +18,16 @@
     ">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SchoolSync</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/style.css?v=14b93df7">
     <script src="js/app.js" defer></script>
+    <script src="js/ai-assistant.js" defer></script>
     <script src="js/photo-import.js" defer></script>
     <script src="js/library.js" defer></script>
     <script src="js/search.js" defer></script>
     <script src="js/import-destinations.js" defer></script>
     <script src="js/library-init.js" defer></script>
-    <script src="js/workspace.js" defer></script>
+    <script src="js/workspace.js?v=7daf77432d75" defer></script>
     <script src="js/planner.js" defer></script>
     <script src="js/calendar-import.js" defer></script>
     <script src="js/unfinished-imports.js" defer></script>
@@ -43,14 +45,25 @@
         </nav>
         <nav id="level-links" aria-label="Workspace selector"></nav>
         <div class="preferences">
-            <label><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg><select id="theme" aria-label="Theme">
-                <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-            </select></label>
-            <details id="settings">
-                <summary><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings</summary>
-                <div>
-                <button id="workspace-default" hidden>Set default workspace</button>
-                <button id="reload-workspace" hidden>Refresh workspace</button>
+            <details id="theme-menu" class="preferences-menu">
+                <summary aria-label="Theme: System">
+                    <svg class="theme-icon" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+                    <span id="active-theme">System</span>
+                    <svg class="preferences-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <fieldset id="theme-options" class="preferences-panel" aria-label="Theme options">
+                    <button type="button" data-theme-option="system" aria-pressed="true">System</button>
+                    <button type="button" data-theme-option="light" aria-pressed="false">Light</button>
+                    <button type="button" data-theme-option="dark" aria-pressed="false">Dark</button>
+                </fieldset>
+            </details>
+            <details id="settings" class="preferences-menu">
+                <summary><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Settings<svg class="preferences-chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <div class="preferences-panel">
+                <button id="workspace-default" autocomplete="off" hidden disabled>Set default workspace</button>
+                <button id="clear-workspace-default" autocomplete="off" hidden disabled>Clear default workspace</button>
+                <button id="reload-workspace" autocomplete="off" disabled>Refresh workspace</button>
+                <button id="open-ai-assistant-settings" type="button" autocomplete="off" disabled>AI assistant</button>
                 <button id="google-cloud-settings" type="button" disabled>Google Cloud settings</button>
                 <button id="google-revoke-access" type="button" autocomplete="off" disabled>Revoke Google access</button>
                 </div>
@@ -97,6 +110,33 @@
                 <button id="setup-cloud" type="button">Set up Google Cloud</button>
             </div>
         </header>
+        <dialog id="ai-assistant-settings" aria-labelledby="ai-assistant-title">
+            <h2 id="ai-assistant-title">AI assistant</h2>
+            <ol>
+                <li>In the ChatGPT sidebar, create a private project with any name (e.g. SchoolSync).</li>
+                <li>Connect the Google Drive account containing your SchoolSync library through <strong>ChatGPT Settings → Plugins</strong>. Adding the library folder to the project sources is not required.</li>
+                <li>Open the project menu (…), choose <strong>Project settings</strong>, and paste the instructions below into <strong>Instructions</strong>.</li>
+                <li>Open the project home from the sidebar and copy its address from the browser.</li>
+            </ol>
+            <p>Choose the AI model and reasoning level based on the complexity and volume of
+                your imports. Use a more capable model or higher reasoning effort if the results
+                are insufficient.</p>
+            <p><a href="https://help.openai.com/en/articles/10169521-projects-in-chatgpt" target="_blank" rel="noopener noreferrer">ChatGPT Projects help</a></p>
+            <form id="ai-assistant-form" method="dialog" novalidate>
+                <label for="ai-project-instructions">Project instructions</label>
+                <textarea id="ai-project-instructions" rows="7" readonly></textarea>
+                <button id="copy-ai-project-instructions" type="button" disabled>Copy project instructions</button>
+                <p id="copy-ai-project-status" role="status"></p>
+                <label for="ai-assistant-url">Project URL</label>
+                <input id="ai-assistant-url" type="url" autocomplete="off" placeholder="https://" aria-describedby="ai-assistant-hint">
+                <p id="ai-assistant-hint">Use the HTTPS address of the project home to start a fresh chat. Clear the field to remove the saved URL.</p>
+                <p id="ai-assistant-error" role="alert"></p>
+                <div class="actions">
+                    <button id="close-ai-assistant-settings" type="button">Cancel</button>
+                    <button type="submit">Save settings</button>
+                </div>
+            </form>
+        </dialog>
         <dialog id="google-cloud-dialog" aria-labelledby="google-cloud-title">
             <h2 id="google-cloud-title">Google Cloud settings</h2>
             <p><a href="https://github.com/paulom-s/SchoolSync#google-cloud-setup" target="_blank" rel="noopener noreferrer">Google Cloud setup guide</a> · <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Open Google Cloud Console</a></p>
@@ -125,7 +165,7 @@
                                 <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
                             </button>
                         </span></p>
-                <fieldset id="google-cloud-picker-fields" aria-label="Full access settings" hidden disabled>
+                <fieldset id="google-cloud-picker-fields" aria-label="Full access settings" disabled>
                     <p><label for="google-cloud-api-key">Picker API key</label>
                         <span class="credential"><input id="google-cloud-api-key" type="password" autocomplete="off" spellcheck="false" required>
                             <button type="button" aria-controls="google-cloud-api-key" aria-label="Show Picker API key">
@@ -295,6 +335,8 @@
             </dialog>
             <form id="photo-import" hidden>
                 <h2 tabindex="-1">Manage imports</h2>
+                <button id="process-imports" type="button" autocomplete="off" disabled>Process imports</button>
+                <p id="process-imports-status" role="status"></p>
 
                 <div id="import-read-only" hidden>
                     <p id="import-missing-permissions">Write permission is missing. Grant it to upload documents or manage existing imports.</p>

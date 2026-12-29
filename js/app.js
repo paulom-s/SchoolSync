@@ -112,7 +112,6 @@ for (const button of visibilityButtons) {
 // Enable the additional fields only when full access is selected.
 function updateGoogleCloudMode() {
     const readOnly = googleCloudMode.value === "read-only";
-    googleCloudPickerFields.hidden = readOnly;
     googleCloudPickerFields.disabled = readOnly;
     googleCloudError.textContent = "";
 }
@@ -263,15 +262,27 @@ function syncGoogleCloudConfig(event) {
     }
 }
 
-const themeSelect = document.getElementById("theme");
+const preferencesMenus = document.querySelectorAll(".preferences-menu");
+const themeMenu = document.getElementById("theme-menu");
+const themeSummary = themeMenu.querySelector("summary");
+const themeControls = document.getElementById("theme-options");
+const themeOptions = themeControls.querySelectorAll("[data-theme-option]");
 const folderStatus = document.getElementById("folder-status");
 const levelLinks = document.getElementById("level-links");
 const cloudSetup = document.getElementById("setup-cloud");
 
 // Follow the OS unless the user chooses a fixed palette.
 function applyTheme(value) {
-    themeSelect.value = ["light", "dark"].includes(value) ? value : "system";
-    document.documentElement.dataset.theme = themeSelect.value;
+    const theme = ["light", "dark"].includes(value) ? value : "system";
+    document.documentElement.dataset.theme = theme;
+    for (const option of themeOptions) {
+        const active = option.dataset.themeOption === theme;
+        option.setAttribute("aria-pressed", active);
+        if (active) {
+            document.getElementById("active-theme").textContent = option.textContent;
+            themeSummary.setAttribute("aria-label", "Theme: " + option.textContent);
+        }
+    }
 }
 
 try {
@@ -281,14 +292,18 @@ try {
 }
 
 // Remember only the appearance preference, independently of Cloud configuration.
-themeSelect.addEventListener("change", () => {
-    applyTheme(themeSelect.value);
+themeControls.addEventListener("click", event => {
+    const theme = event.target.closest("button")?.dataset.themeOption;
+    if (!theme || themeControls.disabled) return;
+    themeMenu.open = false;
+    themeSummary.focus();
+    applyTheme(theme);
     if (session?.rootFolderId) {
-        changeAppearance(null, themeSelect.value);
+        changeAppearance(null, theme);
         return;
     }
     try {
-        localStorage.setItem("schoolsync.theme", themeSelect.value);
+        localStorage.setItem("schoolsync.theme", theme);
     } catch {
         // The current page still uses the selected theme.
     }
@@ -296,18 +311,21 @@ themeSelect.addEventListener("change", () => {
 
 cloudSetup.addEventListener("click", openGoogleCloudSettings);
 
-// Dismiss the settings menu when the user leaves it.
+// Keep at most one sidebar menu open and dismiss it when clicking outside.
 document.addEventListener("click", event => {
-    if (!event.target.closest("#settings summary")) document.getElementById("settings").open = false;
+    const trigger = event.target.closest(".preferences-menu > summary");
+    for (const menu of preferencesMenus) {
+        if (menu !== trigger?.parentElement) menu.open = false;
+    }
 });
 
 // Support keyboard dismissal without interfering with native dialogs.
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
-    const settings = document.getElementById("settings");
-    if (settings.open) {
-        settings.open = false;
-        settings.querySelector("summary").focus();
+    const menu = document.querySelector(".preferences-menu[open]");
+    if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
     } else if (activePdf) {
         closePdf();
     }
@@ -359,6 +377,7 @@ window.addEventListener("pageshow", () => {
 function disconnect(message) {
     const previousSession = session;
     session = null;
+    syncAssistantAvailability();
     revokeAccessButton.disabled = true;
     signInAttempt++;
     driveAuthorizationNotice.close();
@@ -825,6 +844,10 @@ async function findSchoolSyncFolder(reopenImports) {
 // Connect the verified root to library browsing and the existing import flow.
 function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed = null) {
     requestSession.rootFolderId = root.id;
+    requestSession.root = root;
+    syncAssistantAvailability();
+    // Verify the account independently of catalog and workspace loading.
+    void identifyLibraryAccount(requestSession);
     resetLibrarySearch(true);
     openDocumentImportButton.hidden = false;
     if (requestSession.canUpload) {
@@ -834,8 +857,7 @@ function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed
         openDocumentImportButton.click();
     }
     const listing = listFolderContents([root]);
-    requestSession.root = root;
-    themeSelect.disabled = true;
+    themeControls.disabled = true;
     updateLibraryCatalog(requestSession, false, seed, listing).then(
         // Resolve defaults only after discovering the live workspace IDs.
         () => refreshWorkspace(requestSession, true)

@@ -499,6 +499,7 @@ async function openImportAuthorization() {
     try {
         importAccessStatus.textContent = "Checking Drive import access…";
         const setup = await readImportSetup(requestSession);
+        if (!isSessionActive(requestSession)) return;
         if (!setup.pending.length) {
             showImportSetup(setup);
             return;
@@ -536,6 +537,7 @@ async function openImportAuthorization() {
                 try {
                     importAccessStatus.textContent = "Verifying Drive import access…";
                     const confirmed = await readImportSetup(requestSession);
+                    if (!isSessionActive(requestSession)) return;
                     if (confirmed.items.length !== setup.items.length
                         || confirmed.items.some((item, index) => item.id !== setup.items[index].id)) {
                         showImportSetup(confirmed, "The import location or registry changed.", false);

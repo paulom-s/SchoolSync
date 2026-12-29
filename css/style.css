@@ -98,14 +98,14 @@ aside {
     gap: 24px;
     z-index: 1;
 }
-h1, aside button, aside summary, .preferences label, .location, .pdf-controls {
+h1, aside button, aside summary, .location, .pdf-controls {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 h1 { font-size: 1.24rem; padding-inline: 9px }
 h1 svg { width: 30px; height: 30px; color: #197664 }
-aside button, aside summary, .preferences label {
+aside button, aside summary {
     width: 100%;
     text-align: left;
     padding: 9px 11px;
@@ -115,12 +115,12 @@ aside button, aside summary, .preferences label {
 }
 aside summary { list-style: none }
 aside summary::-webkit-details-marker { display: none }
-aside summary::after { content: "⌃"; margin-left: auto }
 .preferences { margin-top: auto; position: relative; border-top: 1px solid var(--line); padding-top: 8px }
-.preferences label { padding-block: 0 }
-#theme { flex: 1; background: transparent; padding: 0; border: 0; font-size: .94rem }
-#theme option { background: var(--paper) }
-#settings div {
+.preferences-menu > summary { cursor: pointer; border-radius: 6px }
+.preferences-menu > summary:hover, .preferences-menu[open] > summary { background: var(--hover) }
+.preferences-chevron { margin-left: auto }
+.preferences-menu[open] > summary .preferences-chevron { transform: rotate(180deg) }
+.preferences-panel {
     position: absolute;
     bottom: 42px;
     right: 0;
@@ -131,6 +131,8 @@ aside summary::after { content: "⌃"; margin-left: auto }
     border-radius: 9px;
     box-shadow: 0 5px 20px #0001;
 }
+.preferences-panel button[aria-pressed="true"] { color: var(--accent); background: var(--tint) }
+.preferences-panel button[aria-pressed="true"]::after { content: "✓"; margin-left: auto }
 #level-links { min-width: 0; padding: 3px }
 #level-links label { display: grid; width: 100%; gap: 5px; font-size: .85rem; color: var(--muted) }
 #workspace-select { width: 100%; color: var(--ink); min-width: 0; font-size: .96rem }
@@ -437,9 +439,9 @@ body:has(#pdf-viewer:not([hidden])) main {
     h1 { font-size: 1.05rem; padding: 0; gap: 6px }
     h1 svg { width: 25px; height: 25px }
     .preferences { grid-area: 1 / 2; display: flex; border: 0; padding: 0 }
-    .preferences label, aside summary { width: auto; padding: 6px; gap: 4px }
-    .preferences label svg, aside summary::after { display: none }
-    #settings div { top: 42px; bottom: auto }
+    .preferences-menu > summary { width: auto; padding: 6px; gap: 4px }
+    .theme-icon { display: none }
+    .preferences-panel { top: 42px; bottom: auto }
     aside nav { grid-column: 1 / -1; display: flex; min-width: 0 }
     aside nav button { width: auto; min-height: 42px }
     #level-links label { grid-template-columns: auto 1fr; align-items: center; gap: 12px }
