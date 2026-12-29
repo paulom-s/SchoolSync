@@ -583,6 +583,8 @@ function finalizeInitializationFiles(plan, verifiedFolders) {
                     return { label: actual.name, depth: folder.depth, url: `https://drive.google.com/drive/folders/${actual.id}` };
                 }
             );
+            const { issues } = parseSearchIndex(index, item === structural);
+            if (issues.length) throw new Error("Generated index is invalid: " + issues[0]);
             content = JSON.stringify(index, null, 2) + "\n";
         }
         item.content = content;

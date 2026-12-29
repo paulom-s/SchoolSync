@@ -519,3 +519,26 @@ body:has(#pdf-viewer:not([hidden])) main {
 #file-list .external-file { flex-wrap: wrap; font-size: .9rem }
 .external-file span { flex: 1 1 180px; color: var(--ink) }
 .external-file a { color: var(--accent); text-underline-offset: 3px }
+
+#library-search { margin-block: 0 16px }
+#library-search-form > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+#library-search-query { flex: 1 1 220px; min-width: 0; max-width: 100% }
+#library-search-status, #library-search-count, #library-search-results small { color: var(--muted) }
+#library-search-results { padding: 0; list-style: none }
+#library-search-results.expanded { max-height: min(45vh, 24rem); overflow-y: auto }
+#library-search-issues ul { max-height: 12rem; overflow-y: auto }
+#library-search-results li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+}
+#library-search-results small { display: block }

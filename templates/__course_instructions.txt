@@ -1,3 +1,21 @@
 SchoolSync — Course and exercise instructions
 
-Use the verified ticket destination as the processing boundary. Classify each original by document type and chapter or other classification unit, even when a batch mixes content. Apply optional processing comments and ask before classifying ambiguous material. Read relevant existing documents and avoid duplication. Produce a complete, clear and concise course, preserving useful definitions, methods, conditions, examples, formulas and nuances. Remove unnecessary repetition without losing meaning. Adapt the level to the learner and subject. Do not create separate revision sheets unless requested. For ordinary exercises, reproduce the original statement followed by its correction; distinguish supplied corrections from assistant-generated solutions. For assessments, follow the general instructions. Preserve useful diagrams and tables. Verify transcriptions, calculations, notation and coherence. Flag illegible passages and possible source errors; never silently correct them. Update the existing document where appropriate. Verify the final PDF and its destination before reporting success.
+Use the verified ticket destination as the processing boundary. Classify each original
+by document type and chapter or other classification unit, even when a batch mixes
+content. Apply optional processing comments and ask before classifying ambiguous
+material.
+
+Read relevant existing documents and avoid duplication. Produce a complete, clear and
+concise course, preserving useful definitions, methods, conditions, examples, formulas
+and nuances. Remove unnecessary repetition without losing meaning. Adapt the level to
+the learner and subject. Do not create separate revision sheets unless requested.
+
+For ordinary exercises, reproduce the original statement followed by its correction;
+distinguish supplied corrections from assistant-generated solutions. For assessments,
+follow the general instructions. Preserve useful diagrams and tables.
+
+Verify transcriptions, calculations, notation and coherence. Flag illegible passages and
+possible source errors; never silently correct them. Update the existing document where
+appropriate. Verify the final PDF and its destination, then update and verify its
+structural index entry by Drive ID as required by the general instructions before
+reporting success.

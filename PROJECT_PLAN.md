@@ -8,7 +8,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Public source code and static hosting on GitHub Pages.
 - Native HTML, CSS and JavaScript; Google Identity Services OAuth and Google Drive API.
 - Private school files remain in Drive. No server, external database or paid AI API planned.
-- PDF.js for integrated PDF viewing. Lightweight search will use the library’s structural and keyword indexes.
+- PDF.js for integrated PDF viewing. Lightweight search uses the library’s structural and keyword indexes.
 - AI assistant processes imports on demand in a dedicated conversation.
 
 ## Features and roadmap
@@ -42,20 +42,26 @@ A personal school library for browsing, importing, organizing and searching cour
 - Trigger processing manually in a dedicated conversation with a compatible AI assistant.
 - Read completed tickets and verify the authoritative destination chain in Drive. Apply optional processing comments and classify each file by document type and chapter within the destination. Ask before acting on ambiguous content or an invalid destination.
 - Identify the appropriate existing document; merge or update it without duplication and preserve the existing hierarchy.
-- Keep original imports until the output has been verified; report processing results and errors.
+- Keep original imports until the output, destination and structural index have been verified. Reconcile index entries by Drive ID on retries before creating additional documents. Report processing results and errors.
 - Queue integration validated end to end. For `keepOriginal: true`, move the file unchanged; the website already maintains the preserved-file registry. Do not update the registry during processing.
 
 - Plan a configurable conversation URL and a shortcut that opens it and copies the import-processing command. Do not send messages automatically or require an AI API.
 
 ### 4. Search
-- Plan lightweight search over labels, notes and links in the structural index and terms in the keyword index. Use the existing Drive files as the source, scoped to the connected library. Full PDF text extraction and content indexing are outside this scope.
+- Search the connected library's global version 1 structural and keyword indexes. Match case- and accent-insensitive terms across indexed labels, their ancestors and keywords. Rank direct folder names, direct file names, keyword or hierarchy matches, then approximate matches. Within each group, rank exact matches before prefixes and substrings. Approximate matching uses local Levenshtein distance for alphabetic terms, allowing one edit at four through seven letters and two edits from eight letters. For words of at least eight letters, retry with one trailing plural s removed when only one side has it. Show the total and the first 15 results. See more reveals the remaining results in a scrollable list.
+- Structural entries use `label`, `depth`, `url` and an optional text `note` in hierarchy order. Identify level headings by their direct Drive folder IDs. Workspaces and their direct children use depth 0, with deeper rows increasing by one per folder. Index visible workspace documents using the exact Drive name, including extensions, and a direct `https://drive.google.com/file/d/<id>/view` link. Keep one entry per Drive ID under the verified parent. Initialization generates rows for the folders it creates.
+- The AI processing workflow updates the structural index after verified document creation, rename, move or trash. It rereads the written index and verifies a single current row per visible output before retiring the batch. Confirm trash or departure from the indexed hierarchy before removing rows.
+- For existing documents and manual Drive changes, reconcile specified file IDs or the direct contents of selected folders and verify their parent paths. Keep unrelated entries and notes. Missing or inaccessible files need verification before removal. After targeted maintenance, use **Refresh workspace** to load the updated index.
+- Keyword rows use `section`, `description` and `url` to target a folder or document. Search both text fields and merge matches by Drive ID.
+- Load indexes on the first nonempty search and keep a complete snapshot in the current Drive session. Refresh workspace discards the snapshot. Incomplete loads can retry and reuse previously read JSON at the same Drive ID and version. Report missing indexes and give row numbers and reasons for invalid entries while searching usable data.
+- Accept direct Drive, Google Docs, Sheets and Slides index URLs and verify a selected item's live ancestry before opening it in the document viewer, library browser or permission-aware Drive actions. Search does not read document contents or scan the folder tree.
 
 ### 5. Interface
 - Use a sidebar on desktop and top navigation at 720px and below. The workspace selector uses live direct levels and excludes hidden and resource folders. Breadcrumbs navigate ancestors. Returning from imports preserves the folder and form state.
 - Render direct subject folders in a grid using the manifest discovery rules. Keep chapters, nested folders and files in the list. Use neutral folder icons with a distinct stack for .Ressources. Emoji overrides follow the folder ID, including after renames.
 - Keep the destination tree and selected paths side by side on desktop and stacked on narrow screens. PDF zoom is relative to the selected page or width fit and responds to viewport changes.
 - Store the disconnected system/light/dark preference under `schoolsync.theme`. Use native dialogs, collapsible recovery and maintenance sections, and labeled PDF controls. Escape closes the reader when no dialog or settings menu is open.
-- Reserve workspace navigation for future search and the import form for the future processing shortcut.
+- Place library search above the folder browser. Reserve the import form for the future processing shortcut.
 - Keep the interface simple and consistent, with clear loading, empty and error states. Show operation indicators and indeterminate progress during preparation and verification. During uploads report confirmed originals divided by expected originals, including verified resumed files.
 
 ### 6. Individual Google Cloud configuration (beta distribution)
@@ -96,7 +102,7 @@ A personal school library for browsing, importing, organizing and searching cour
 - Replace `{{STRUCTURAL_INDEX_URL}}` and `{{KEYWORD_INDEX_URL}}` in newly created templates with verified direct Drive file URLs. Populate the structural index from verified folders and initialize the keyword index empty. Never publish personal IDs or overwrite existing instructions or indexes.
 - Detect existing marked libraries before creation. An unrelated unmarked folder named SchoolSync does not prevent initialization. Add the public marker and pending state when creating the root, and mark it complete only after verifying all planned items and contents. Keep private initialization operation markers for local recovery. Before use, explicitly link a current-format unmarked SchoolSync folder directly in My Drive through Picker: validate its global system and queue structure, current preferences, edit grant and uniqueness; confirm the metadata-only write and read it back. Never automatically adopt folders by name. Do not overwrite existing files; support safe retries after interrupted initialization and verify the completed structure before opening the library. A marked library may be renamed, but must remain directly in My Drive. Independent-device setup/linking still has a concurrency window.
 - Store a local recovery record keyed by verified account and OAuth client. Reserve Drive IDs before creating files and match the operation marker, ID, MIME type and parent before reusing a setup item. Keep all existing content intact and block setup on conflicts. Keep template bytes in new local recovery records so content-only template changes do not break a retry. Use a same-profile Web Lock and verify the completed folder tree and template bytes before marking the root complete. Resume using the original browser profile and OAuth client. Simultaneous initialization from independent devices or profiles is unsupported.
-- Generate a flat structural index in hierarchy order with `label`, `depth` and `url`. Use depth 0 for levels and subjects and depth 1 for direct subject children. Create the empty keyword index first, then the structural index, then the instructions that link to both.
+- Generate a flat structural index in hierarchy order with `label`, `depth` and `url`. Use depth 0 for levels and subjects and depth 1 for direct subject children. Validate both generated indexes against the search schemas. Create the empty keyword index first, then the structural index, then the instructions that link to both.
 - Cache subject and child folder IDs and names by authenticated account, root ID and level ID. Seed the cache from verified initialization folders. Rebuild invalid caches from Drive. Discover only direct child folders and offer manual refresh. Cache data has no role in Drive authorization.
 - Validate initialization, recovery, subject discovery and portability, authorization and imports on desktop and mobile.
 
@@ -126,10 +132,9 @@ Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or no
 - Preview PDFs up to 200 MB, text and Markdown up to 5 MB as plain text, PNG, JPEG, GIF (first frame) and WebP up to 40 MB and 40 million preview pixels. Large JPEG frame headers allow downsampling before canvas allocation. Offer authorized external links on preview failure. Use Drive browser links on approved Google origins for unsupported files, including native Docs, Sheets and Slides. Only show download when canDownload and a supported webContentLink are available.
 
 ### Implementation priorities
-1. Lightweight structural and keyword index search (section 4).
-2. AI import-processing shortcut (section 3).
-3. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
-4. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and stable release readiness.
+1. AI import-processing shortcut (section 3).
+2. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
+3. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and stable release readiness.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -186,13 +191,13 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
+- [x] Lightweight structural and keyword index search.
 
 ### Remaining (priority order)
 
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [ ] Validate the AI assistant skill and scheduled import processing.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.

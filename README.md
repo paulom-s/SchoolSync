@@ -9,6 +9,7 @@ A personal school library in Google Drive, with a browser-based document reader,
 ## ✨ Features
 
 - Browse school documents and preview PDFs, text and images.
+- Search indexed document titles, subjects, chapters, keyword sections and descriptions with typo tolerance, including long plural forms. Search can open indexed Google Docs, Sheets and Slides. For existing files or manual Drive changes, ask the assistant to update the structural index for the affected files or folders, then use **Refresh workspace**.
 - Create a private library with your own school years and subjects.
 - Manage timetables, supported ICS calendars, tasks, events and notes.
 - Import documents, detect duplicates, preserve originals and recover interrupted uploads.
@@ -72,13 +73,13 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
+- [x] Lightweight structural and keyword index search.
 
 ### Remaining (priority order)
 
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] Lightweight structural and keyword index search.
 - [ ] AI import-processing shortcut.
 - [ ] Validate the AI assistant skill and scheduled import processing.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.

@@ -22,6 +22,7 @@
     <script src="js/app.js" defer></script>
     <script src="js/photo-import.js" defer></script>
     <script src="js/library.js" defer></script>
+    <script src="js/search.js" defer></script>
     <script src="js/import-destinations.js" defer></script>
     <script src="js/library-init.js" defer></script>
     <script src="js/workspace.js" defer></script>
@@ -218,6 +219,23 @@
         </dialog>
         <div id="library">
             <div id="document-browser">
+                <section id="library-search" aria-label="Library search" hidden>
+                    <form id="library-search-form" role="search">
+                        <label for="library-search-query">Search library</label>
+                        <div>
+                            <input id="library-search-query" type="search" autocomplete="off" placeholder="Document, subject, chapter or keyword">
+                            <button type="submit">Search</button>
+                        </div>
+                    </form>
+                    <p id="library-search-status" role="status"></p>
+                    <details id="library-search-issues" hidden>
+                        <summary>Index validation details</summary>
+                        <ul></ul>
+                    </details>
+                    <p id="library-search-count" role="status"></p>
+                    <ul id="library-search-results" aria-label="Search results"></ul>
+                    <button id="library-search-more" type="button" aria-controls="library-search-results" hidden>See more</button>
+                </section>
                 <div class="location">
                     <button id="back-button" aria-label="Parent folder" title="Parent folder" disabled><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
                     <nav id="folder-path" aria-label="Folder path" aria-live="polite"></nav>

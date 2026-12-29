@@ -375,6 +375,7 @@ function disconnect(message) {
     }
     clearTimeout(expirationTimer);
     resetWorkspace(previousSession);
+    resetLibrarySearch();
     resetPhotoImport();
     currentFolderPath = [];
     document.getElementById("welcome").hidden = false;
@@ -824,6 +825,7 @@ async function findSchoolSyncFolder(reopenImports) {
 // Connect the verified root to library browsing and the existing import flow.
 function openSchoolSyncLibrary(requestSession, root, reopenImports = false, seed = null) {
     requestSession.rootFolderId = root.id;
+    resetLibrarySearch(true);
     openDocumentImportButton.hidden = false;
     if (requestSession.canUpload) {
         prepareImportDestination(requestSession);
