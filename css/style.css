@@ -1,20 +1,20 @@
 :root {
     color-scheme: light dark;
-    --paper: light-dark(#fffefa, #1d2229);
-    --rail: light-dark(#eaf1ee, #141b20);
-    --ink: light-dark(#202934, #eef2f5);
-    --muted: light-dark(#596778, #abb6c5);
-    --line: light-dark(#d5e0dc, #35424a);
-    --hover: light-dark(#edf1f4, #292f37);
-    --accent: light-dark(#176859, #85dbc3);
-    --tint: light-dark(#dff0eb, #193c36);
+    --paper: light-dark(#ffffff, #1c1e28);
+    --rail: light-dark(#f2f4fa, #14151d);
+    --ink: light-dark(#202337, #f2f3fc);
+    --muted: light-dark(#565f76, #b1b7ce);
+    --line: light-dark(#dbe0ed, #343746);
+    --hover: light-dark(#e9edf7, #282b39);
+    --accent: light-dark(#5045c8, #b4aeff);
+    --tint: light-dark(#e5e5ff, #312e56);
     --danger: light-dark(#ac3630, #ff9990);
-    --desk: light-dark(#f5f7f2, #181d23);
-    --wash: light-dark(#e2eeea, #1a3031);
+    --desk: light-dark(#fafbff, #171821);
+    --wash: light-dark(#e9ecff, #242640);
     --folder: light-dark(#8294a4, #9eafbf);
     --gutter: clamp(18px, 4vw, 68px);
     accent-color: var(--accent);
-    font: 0.9rem/1.5 system-ui, sans-serif;
+    font: 0.9rem/1.5 Inter, system-ui, sans-serif;
     color: var(--ink);
     background: var(--desk);
 }
@@ -46,7 +46,7 @@ button, input, select, textarea, summary, ::file-selector-button {
     font: inherit;
     color: inherit;
     max-width: 100%;
-    border-radius: 6px;
+    border-radius: 8px;
 }
 button, input, select, textarea, ::file-selector-button {
     background: var(--paper);
@@ -95,7 +95,7 @@ aside {
     padding: 22px 13px 15px;
     border-right: 1px solid var(--line);
     background-color: var(--rail);
-    gap: 24px;
+    gap: 16px;
     z-index: 1;
 }
 h1, aside button, aside summary, .location, .pdf-controls {
@@ -104,7 +104,7 @@ h1, aside button, aside summary, .location, .pdf-controls {
     gap: 10px;
 }
 h1 { font-size: 1.24rem; padding-inline: 9px }
-h1 svg { width: 30px; height: 30px; color: #197664 }
+h1 svg { width: 30px; height: 30px; color: #6258da }
 aside button, aside summary {
     width: 100%;
     text-align: left;
@@ -116,7 +116,7 @@ aside button, aside summary {
 aside summary { list-style: none }
 aside summary::-webkit-details-marker { display: none }
 .preferences { margin-top: auto; position: relative; border-top: 1px solid var(--line); padding-top: 8px }
-.preferences-menu > summary { cursor: pointer; border-radius: 6px }
+.preferences-menu > summary { cursor: pointer; border-radius: 8px }
 .preferences-menu > summary:hover, .preferences-menu[open] > summary { background: var(--hover) }
 .preferences-chevron { margin-left: auto }
 .preferences-menu[open] > summary .preferences-chevron { transform: rotate(180deg) }
@@ -170,10 +170,10 @@ main:has(#welcome:not([hidden])) {
     background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--tint) 48%, transparent), transparent 62%);
 }
 #welcome h2 { font-size: 1.65rem; letter-spacing: -.04em }
-.connection { background: var(--paper) }
+.connection { background: color-mix(in srgb, var(--paper) 80%, transparent) }
 #subject-grid:not(:empty) {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
     gap: 10px;
     margin-bottom: 24px;
 }
@@ -181,10 +181,10 @@ main:has(#welcome:not([hidden])) {
     display: flex;
     align-items: center;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 0 5px 0 0;
     background: linear-gradient(115deg, var(--paper) 55%, color-mix(in srgb, var(--paper) 65%, var(--tint)));
-    box-shadow: 0 2px 3px #102f2610;
+    box-shadow: 0 2px 4px #14173508, 0 6px 18px #14173506;
     transition: border-color .15s;
 }
 #subject-grid li:hover, #subject-grid li:focus-within { border-color: var(--accent) }
@@ -242,9 +242,9 @@ main:has(#welcome:not([hidden])) {
     font-size: 1rem;
 }
 #file-list li { border-bottom: 1px solid var(--line); color: var(--muted) }
-#file-list button, #file-list li:not(:has(button)) { padding: 13px 10px; min-height: 52px; border: none }
+#file-list button, #file-list li:not(:has(button:not(.star))) { padding: 13px 10px; min-height: 52px; border: none }
 #file-list button { color: var(--ink); font-weight: 500 }
-#file-list button::before, #file-list li:not(:has(button))::before {
+#file-list button:where(:not(.star))::before, #file-list li:not(:has(button:not(.star)))::before {
     content: "";
     flex: none;
     width: 18px;
@@ -263,8 +263,8 @@ main:has(#welcome:not([hidden])) {
     clip-path: polygon(0 0, 39% 0, 53% 18%, 100% 18%, 100% 100%, 0 100%);
 }
 #file-list .pdf button::before { background: #d76560 }
-#file-list button::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.2rem }
-#file-list .pdf button::after { content: "PDF"; font-size: .8rem }
+#file-list button:where(:not(.star))::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.2rem }
+#file-list .pdf button:not(.star)::after { content: "PDF"; font-size: .8rem }
 
 /* Forms, import tools and dialogs */
 dialog {
@@ -278,7 +278,7 @@ dialog {
     border-radius: 12px;
     overscroll-behavior: contain;
 }
-dialog::backdrop { background: rgb(12 22 32 / .46) }
+dialog::backdrop { background: rgb(12 14 35 / .48); backdrop-filter: blur(4px) }
 body:has(dialog[open]) { overflow: hidden }
 dialog h2, #photo-import h2 { margin-bottom: 20px }
 dialog h3 { margin-top: 20px }
@@ -344,7 +344,7 @@ main li label { margin: 4px 0 }
 #reset-google-cloud, #reset-icon { margin-right: auto }
 .destinations { display: flex; gap: 16px; margin-block: 14px }
 .destinations > div { flex: 1; min-width: 0 }
-#rule-browser { background: var(--rail); border-radius: 6px }
+#rule-browser { background: var(--rail); border-radius: 8px }
 #rule-browser li { position: relative; padding: 1px 0 }
 #rule-browser label { margin: 0 0 0 32px; padding: 7px 0; min-height: 36px }
 #rule-browser ul ul { padding-left: 14px; margin-left: 10px; border-left: 1px solid var(--line) }
@@ -408,7 +408,7 @@ body:has(#pdf-viewer:not([hidden])) main {
     transform: translateX(-50%);
     background: var(--paper);
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: 8px;
 }
 #pdf-page { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges }
 #pdf-page canvas { display: block; margin: auto; background: white }
@@ -453,7 +453,7 @@ body:has(#pdf-viewer:not([hidden])) main {
     #submit-document-import { width: 100% }
     .destinations { display: block }
     #rule-browser, #rule-preview { max-height: 27dvh }
-    #subject-grid:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap: 7px }
+    #subject-grid:not(:empty) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr)); gap: 7px }
     #subject-grid span { width: 25px }
     #subject-grid button:first-child { padding: 10px 0 10px 9px; gap: 7px; font-size: .94rem }
     #subject-grid button:last-child { padding-inline: 4px; min-height: 42px }
@@ -468,8 +468,8 @@ body:has(#pdf-viewer:not([hidden])) main {
 
 #file-list .text button::before { background: var(--folder) }
 #file-list .image button::before { background: var(--accent) }
-#file-list .text button::after, #file-list .image button::after { font-size: .8rem; content: "Text" }
-#file-list .image button::after { content: "Image" }
+#file-list .text button:not(.star)::after, #file-list .image button:not(.star)::after { font-size: .8rem; content: "Text" }
+#file-list .image button:not(.star)::after { content: "Image" }
 #pdf-page pre {
     max-width: 84ch;
     margin: auto;
@@ -489,7 +489,7 @@ body:has(#pdf-viewer:not([hidden])) main {
 #entry-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px }
 #entry-fields label:has(textarea) { grid-column: 1 / -1 }
 .timetable { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px }
-.timetable section { padding: 5px; background: var(--rail); border-radius: 6px }
+.timetable section { padding: 5px; background: var(--rail); border-radius: 8px }
 .timetable h3 { padding: 9px 5px; font-size: .95rem }
 .timetable .today h3 { color: var(--accent); background: var(--tint) }
 .timetable button { width: 100%; text-align: left; margin-top: 6px; padding: 10px 7px; border-left: 3px solid var(--accent) }
@@ -544,3 +544,51 @@ body:has(#pdf-viewer:not([hidden])) main {
     border-bottom: 1px solid var(--line);
 }
 #library-search-results small { display: block }
+
+/* Workspace shortcuts and account usage */
+#storage {
+    margin: auto 10px 0;
+    display: grid;
+    gap: 5px;
+    font-size: .82rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+#storage strong { color: var(--ink); font-weight: 600 }
+#storage progress { width: 100%; height: 6px; border: 0; border-radius: 6px; overflow: hidden }
+#storage:not([hidden]) + .preferences { margin-top: 0 }
+#shortcuts ul { max-height: 52dvh; overflow: auto; padding: 4px }
+#shortcuts li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line) }
+#shortcuts li > :first-child { flex: 1; min-width: 0; text-align: left; border: 0 }
+#shortcuts .external-file { display: flex; flex-wrap: wrap; gap: 10px; padding-block: 10px }
+#shortcuts form { text-align: right }
+#file-list li { gap: 6px; border-radius: 8px }
+#file-list li:hover { background: color-mix(in srgb, var(--paper) 75%, transparent) }
+#file-list button:not(.star) { flex: 1; min-width: 0; padding-block: 9px; min-height: 46px; font-size: .95rem }
+:is(#file-list, #subject-grid, #shortcuts) button.star {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    border: 0;
+    background: transparent;
+}
+:is(#file-list, #subject-grid, #shortcuts) button.star:hover { background: var(--tint) }
+.star[aria-pressed=true] svg { color: var(--accent); fill: currentColor }
+aside button[aria-current=page] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent) }
+dialog { box-shadow: 0 20px 70px #08082833 }
+@media (min-width: 721px) {
+    aside { overflow-y: auto }
+    aside > * { flex-shrink: 0 }
+}
+@media (max-width: 720px) {
+    #storage { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 4px 8px }
+    #storage progress { flex: 1; min-width: 24px; width: auto }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important }
+}

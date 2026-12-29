@@ -268,7 +268,7 @@ function findSearchResults(indexes, levels, query) {
 }
 
 // Follow only the selected item's live parent chain to the connected library root.
-async function resolveSearchPath(owner, match, request) {
+async function resolveSearchPath(owner, match, request, status = searchStatus) {
     const path = [];
     const seen = new Set();
     const root = owner.root;
@@ -278,7 +278,7 @@ async function resolveSearchPath(owner, match, request) {
         if (seen.has(id) || path.length === 64) return null;
         seen.add(id);
         const item = await readDrive(`${driveApi}/files/${id}?fields=${fields}`, owner, "json",
-            "Could not verify the search result", undefined, searchStatus);
+            "Could not verify the search result", undefined, status);
         if (request !== searchRequest || !isSessionActive(owner)) return null;
         if (item?.id !== id || item.trashed !== false || typeof item.name !== "string" || !item.name.trim()
             || item.name.startsWith("__") || !item.mimeType || item.parents?.length !== 1
@@ -313,10 +313,10 @@ async function openSearchResult(owner, match, row, button) {
             else await listFolderContents(path);
             if (request === searchRequest && isSessionActive(owner)) resetLibrarySearch(true);
         } else if (viewerKind(file) && file.capabilities?.canDownload !== false) {
-            openDocument(file, button);
+            openDocument(file, button, path[1].id);
         } else {
             const actions = document.createElement("div");
-            renderFileActions(actions, file);
+            renderFileActions(actions, file, path[1].id);
             row.lastElementChild.replaceWith(actions);
         }
     } catch (error) {

@@ -699,7 +699,7 @@ async function fetchAuthenticatedDrive(url, requestSession, options, status) {
     const destination = new URL(url);
     const allowedPath = /^\/(?:upload\/)?drive\/v3\/files(?:\/[A-Za-z0-9_-]+)?$/;
     const allowedAccountRead = destination.pathname === "/drive/v3/about"
-        && destination.search === "?fields=user(permissionId)" && (options.method ?? "GET") === "GET";
+        && destination.search === "?fields=user(permissionId),storageQuota(usage,limit)" && (options.method ?? "GET") === "GET";
     if (destination.protocol !== "https:" || destination.origin !== "https://www.googleapis.com"
         || destination.username || destination.password || destination.hash
         || (!allowedPath.test(destination.pathname) && !allowedAccountRead)) {
@@ -1062,6 +1062,7 @@ async function listFolderContents(folderPath) {
             item.appendChild(button);
             if (naming && requestSession.level?.id === folder.id && isDiscoverableLibraryName(file.name, naming)) {
                 decorateSubject(item, file, requestSession);
+                addStar(item, file, folderPath[1]?.id);
                 subjectGrid.append(item);
                 continue;
             }
@@ -1072,14 +1073,15 @@ async function listFolderContents(folderPath) {
             item.className = viewerKind(file);
             // Open the selected supported document.
             button.addEventListener("click", () => {
-                openDocument(file, button);
+                openDocument(file, button, folderPath[1]?.id);
             });
 
             item.appendChild(button);
         } else {
-            renderFileActions(item, file);
+            renderFileActions(item, file, folderPath[1]?.id);
         }
 
+        addStar(item, file, folderPath[1]?.id);
         fileList.appendChild(item);
     }
 }
@@ -1105,7 +1107,8 @@ function googleFileLink(value, hosts) {
 }
 
 // Use Drive's browser links without exposing access tokens or attempting Office conversion.
-function renderFileActions(item, file) {
+function renderFileActions(item, file, levelId) {
+    const owner = session;
     const apps = new Map([
         ["application/vnd.google-apps.document", "Docs"],
         ["application/vnd.google-apps.spreadsheet", "Sheets"],
@@ -1127,6 +1130,8 @@ function renderFileActions(item, file) {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.textContent = text;
+        // Only opening a document counts as a visit.
+        if (href === open) link.addEventListener("click", () => rememberDocument(owner, file, levelId));
         item.append(link);
     }
     if (!open && !download) item.append("Preview and actions unavailable");
@@ -1349,12 +1354,12 @@ const previewActions = document.getElementById("preview-actions");
 // Reuse the same permission-aware links on failed previews.
 function showPreviewActions(file) {
     previewActions.replaceChildren();
-    renderFileActions(previewActions, file);
+    renderFileActions(previewActions, file, activePdf?.levelId);
     previewActions.hidden = false;
 }
 
 // Download a supported Drive document into the shared reader.
-async function openDocument(file, trigger) {
+async function openDocument(file, trigger, levelId) {
     const requestSession = session;
     if (!isSessionActive(requestSession) || !requestSession.canRead || activePdf) {
         return;
@@ -1366,6 +1371,7 @@ async function openDocument(file, trigger) {
     pdfClose.textContent = pdf.kind === "pdf" ? "Close PDF" : "Close";
     activePdf = pdf;
     pdf.file = file;
+    pdf.levelId = levelId;
     navigationRequest++;
     navigationController?.abort();
     driveError.textContent = "";
@@ -1403,6 +1409,7 @@ async function openDocument(file, trigger) {
         }
         if (pdf.kind !== "pdf") {
             await renderPreview(pdf, file, data);
+            if (activePdf === pdf && !pdfStatus.textContent) rememberDocument(requestSession, file, levelId);
             return;
         }
         const pdfjs = await import(`${pdfDistribution}build/pdf.mjs`);
@@ -1422,6 +1429,7 @@ async function openDocument(file, trigger) {
         pdf.document = await pdf.loadingTask.promise;
         if (activePdf === pdf && isSessionActive(requestSession)) {
             await renderPdfPage(pdf);
+            if (activePdf === pdf && !pdfStatus.textContent) rememberDocument(requestSession, file, levelId);
         }
     } catch (error) {
         if (activePdf === pdf) {

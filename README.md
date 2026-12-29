@@ -36,6 +36,8 @@ Choose **Initialize SchoolSync** in Full access, enter your school year and subj
 
 Already have a current-format unmarked SchoolSync library? Choose **Link existing library** instead, select the existing folder and confirm. Do not initialize a duplicate. The folder must remain directly in My Drive; its display name may change after linking.
 
+Select a workspace to use **Starred** and **Recent files**. Stars sync through workspace preferences with write access. Refresh the workspace to see changes from another device. Workspace preferences now require version 2 with a `starred` array. Older files are rejected without migration. This browser keeps the last 20 document names and IDs per account, library and workspace in unencrypted local storage. Drive storage shows account usage at sign-in when available.
+
 Select a workspace to use Timetable and Tasks. Use **Set up workspace** to authorize or create missing planner components. Set week A before adding alternating lessons. ICS import supports a documented subset of recurring lessons. Workspace saves check the Drive version before writing, verify the saved content and record the latest verified Drive version. Conflict detection is best-effort and non-atomic. Another device or Drive editor can still write between checks. Avoid editing the same workspace from multiple devices at once. Save errors identify the failed check without revealing Drive identifiers or file contents. If a save reports a conflict or cannot be confirmed, refresh the workspace before trying again.
 
 Use **Manage imports** to select a destination, add optional comments and upload. Authorize the requested folders/files in Picker, and wait for verification. Follow **Settings → AI assistant** to set up a dedicated ChatGPT project, connect Google Drive, copy the project instructions and save the project home URL for the connected Drive account and library. Settings stay visible. Account and library actions are disabled until available, and Google Cloud settings can be opened before sign-in. **Process imports** opens the project home in a new tab with the processing prompt in the URL for a fresh chat. Use **Unfinished imports** for interrupted uploads. The AI assistant needs separate Drive access; SchoolSync does not send documents to an AI API.
@@ -77,6 +79,7 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [x] AI import-processing shortcut.
 - [x] Workspace write confirmation verified on the owner’s real Drive.
 - [x] MIT license for SchoolSync.
+- [x] Workspace stars, local recent files, Drive storage and updated light and dark themes.
 
 ### Remaining (priority order)
 
@@ -84,6 +87,7 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, workspace conflict detection and account isolation on real Drive.
+- [ ] Validate cross-device stars, recent file isolation and storage quotas on real Drive.
 - [ ] Review licensing, privacy information and Google API policies before stable release.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 

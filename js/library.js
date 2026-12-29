@@ -138,13 +138,14 @@ async function identifyLibraryAccount(requestSession) {
     if (requestSession.accountId) {
         return requestSession.accountId;
     }
-    requestSession.accountLookup ??= readDrive(`${driveApi}/about?fields=user(permissionId)`,
+    requestSession.accountLookup ??= readDrive(`${driveApi}/about?fields=user(permissionId),storageQuota(usage,limit)`,
         requestSession, "json", "Could not identify the Google Drive account").then(
         // Publish the verified identity once, even when several features await the lookup.
         info => {
             if (!isSessionActive(requestSession)) return null;
             const id = info?.user?.permissionId;
             requestSession.accountId = isLibraryId(id) ? id : null;
+            showStorage(requestSession.accountId && info.storageQuota);
             syncAssistantAvailability();
             return requestSession.accountId;
         }
@@ -158,6 +159,7 @@ async function identifyLibraryAccount(requestSession) {
 
 // Clear library-specific controls with the rest of the Drive session.
 function resetLibraryControls() {
+    document.getElementById("storage").hidden = true;
     librarySetupStatus.textContent = "";
     librarySubjectStatus.textContent = "";
     importLevel.replaceChildren();
@@ -386,3 +388,24 @@ async function selectImportLevel(owner, id, refresh = false) {
 importLevel.addEventListener("change", () => selectImportLevel(session, importLevel.value));
 // Reload the live root and discard the current catalog.
 refreshSubjects.addEventListener("click", () => selectImportLevel(session, importLevel.value, true));
+
+// Format the account snapshot without treating a missing limit as zero.
+function showStorage(quota) {
+    const panel = document.getElementById("storage");
+    const bar = panel.querySelector("progress");
+    const label = panel.querySelector("span");
+    panel.hidden = !quota || !/^\d+$/.test(quota.usage) || !Number.isFinite(Number(quota.usage));
+    if (panel.hidden) return;
+    // Use the same binary units for used and total storage.
+    function size(bytes) {
+        const unit = Math.min(5, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)));
+        return Number((bytes / 1024 ** unit).toFixed(1)) + " " + ["B","KB","MB","GB","TB","PB"][unit];
+    }
+    const limit = Number(quota.limit);
+    bar.hidden = !(limit > 0 && Number.isFinite(limit));
+    label.textContent = size(quota.usage) + " used";
+    if (!bar.hidden) {
+        bar.value = Math.min(100, 100 * quota.usage / limit);
+        label.textContent = size(quota.usage) + " of " + size(limit) + " used";
+    } else if (quota.limit === undefined) label.textContent += " · Unlimited";
+}

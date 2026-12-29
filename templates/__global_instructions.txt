@@ -44,8 +44,9 @@ preserve unrelated fields and stable IDs, and stop on conflicts or unsupported f
 - Global __system/preferences.json (version 2) stores theme (system, light or dark),
   defaultWorkspaceId and defaultImportWorkspaceId (each a direct workspace folder ID or
   null). Never use a default instead of the verified destination in an import ticket.
-- Each workspace has its own __system/preferences.json (version 1) with icons (subject
-  folder ID to emoji). The following two paths are also relative to that workspace.
+- Each workspace has its own __system/preferences.json (version 2) with icons (subject
+  folder ID to emoji) and starred (an array of unique Drive IDs with name and folder
+  flag, stored as {id, name, folder} objects). The following two paths are also relative to that workspace.
   Verify the workspace identity before accessing planner data. Ask when ambiguous. Never
   mix entries from different workspaces.
 - __planner/timetable.json (version 1) stores referenceMonday (YYYY-MM-DD week A Monday

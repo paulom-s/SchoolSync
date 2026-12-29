@@ -58,6 +58,8 @@ A personal school library for browsing, importing, organizing and searching cour
 - Accept direct Drive, Google Docs, Sheets and Slides index URLs and verify a selected item's live ancestry before opening it in the document viewer, library browser or permission-aware Drive actions. Search does not read document contents or scan the folder tree.
 
 ### 5. Interface
+- Show Starred and Recent files for the selected year. Use verified workspace preference writes for stars, including removal of inaccessible references. Read-only sessions show Drive stars independently of local icon overrides. Keep the 20 most recent distinct successful previews and external opens under `schoolsync.workspace.<permissionId>.<rootId>.level.<workspaceId>.recent` in localStorage. Store only ID, name and a false folder flag.
+- Render stored labels without background requests. On selection verify live ancestry, type and trash status through search navigation. Use current names and links, reject moves outside the selected year and retain unavailable references until removed or evicted. Display account usage and optional capacity from the shared account lookup. Hide missing usage and clear the indicator on disconnect.
 - Use a sidebar on desktop and top navigation at 720px and below. The workspace selector uses live direct levels and excludes hidden and resource folders. Breadcrumbs navigate ancestors. Returning from imports preserves the folder and form state.
 - Render direct subject folders in a grid using the manifest discovery rules. Keep chapters, nested folders and files in the list. Use neutral folder icons with a distinct stack for .Ressources. Emoji overrides follow the folder ID, including after renames.
 - Keep the destination tree and selected paths side by side on desktop and stacked on narrow screens. PDF zoom is relative to the selected page or width fit and responds to viewport changes.
@@ -114,7 +116,7 @@ Use these current UTF-8 JSON schemas. Each workspace is a visible direct level f
 | Path | Fields and semantics |
 | --- | --- |
 | `__system/preferences.json` | `version: 2`, `theme` (system, light or dark), `defaultWorkspaceId` and `defaultImportWorkspaceId` (Drive folder ID or null). |
-| `<workspace>/__system/preferences.json` | `version: 1`, `icons` mapping Drive subject folder IDs to single emoji graphemes. Remove an override to restore its default. |
+| `<workspace>/__system/preferences.json` | `version: 2`, `icons` mapping Drive subject folder IDs to single emoji graphemes and `starred` (initially empty array of objects with unique Drive `id`, last saved `name` and boolean `folder`). |
 | `<workspace>/__planner/timetable.json` | `version: 1`, `referenceMonday` (ISO date of a week A Monday or null until configured), `lessons` (array of recurring series). |
 | `<workspace>/__planner/tasks.json` | `version: 1`, `entries` (array of tasks, events and notes). |
 
@@ -142,7 +144,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 
 ## Current technical configuration
 - Google Identity Services uses the validated runtime OAuth client ID. Picker uses the validated runtime project number and browser API key. Configuration values are passed as SDK arguments and rendered only as form values. Google endpoints and the CSP are fixed.
-- Direct bearer-token requests are limited to HTTPS `www.googleapis.com` Drive v3 file and upload endpoints and the exact read-only `about?fields=user(permissionId)` request. Reject redirects. The permission ID scopes the subject catalog to a Drive account without collecting email addresses.
+- Direct bearer-token requests are limited to HTTPS `www.googleapis.com` Drive v3 file and upload endpoints and the exact read-only `about?fields=user(permissionId),storageQuota(usage,limit)` request. Reject redirects. The permission ID scopes the subject catalog to a Drive account without collecting email addresses.
 - Direct Drive reads have up to four total attempts on HTTP 429 or HTTP 403 with an explicit temporary rate-limit reason. Other errors, including permanent quota and permission errors, do not trigger retries. Delays start at 1, 2 and 4 seconds plus up to 250 ms of jitter. Honor an exposed `Retry-After` delay or date if the wait is at most 30 seconds; otherwise stop and tell the user to retry later. The operation's status shows a cancellable countdown and groups concurrent waits. Keep mutations and ID allocation single-attempt, with existing import recovery and validation paths.
 - Import recovery matches original SHA-256 hashes independently of local filenames, restores saved names and settings, and skips verified uploads. Photos are regular imports only.
 - Manual recovery can restore just the matched originals. Keep `upload-plan.json` after a partial upload, refresh the batch and list the remaining originals. Publish the final ticket only when every expected original is present and verified.
@@ -196,6 +198,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] AI import-processing shortcut.
 - [x] Workspace write confirmation verified on the owner’s real Drive.
 - [x] MIT license for SchoolSync.
+- [x] Workspace stars, local recent files, Drive storage and updated light and dark themes.
 
 ### Remaining (priority order)
 
@@ -203,5 +206,6 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, workspace conflict detection and account isolation on real Drive.
+- [ ] Validate cross-device stars, recent file isolation and storage quotas on real Drive.
 - [ ] Review licensing, privacy information and Google API policies before stable release.
 - [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
