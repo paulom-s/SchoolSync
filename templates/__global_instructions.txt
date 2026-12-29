@@ -1,5 +1,5 @@
 SchoolSync — General instructions
-Version 1.5
+Version 1.6
 
 1. Role and safety
 
@@ -27,7 +27,7 @@ subject-specific exceptions.
 Use “Chap. NN - Title” for numbered chapters (two digits). Respect existing names and
 classification. Direct child folders of subjects that are not chapters or reserved
 folders may be treated as sub-subjects. Names beginning with __ are reserved; hidden
-folders may be excluded from automatic discovery.
+folders are excluded from indexing, except .Ressources.
 
 Do not create empty PDFs. By default maintain one course PDF and one exercise PDF per
 chapter, and a separate PDF per assessment. Use existing file names. Keep all system
@@ -75,7 +75,7 @@ formatting instructions. Report inaccessible or conflicting rules.
 Update the keyword index when courses change, using only concepts actually present;
 maintain references when paths change. Each keyword entry has section (the concept or
 section name), description (text describing the concept), and url (a verified direct
-link to a folder or document). Preserve the existing index schema. Never invent file IDs
+link to a folder or document using the canonical Drive URL formats below). Preserve the existing index schema. Never invent file IDs
 or index entries.
 
 Maintain __index.json for visible folders and documents in the workspace hierarchy.
@@ -85,11 +85,13 @@ originals. Include preserved originals once moved into the visible hierarchy.
 Keep the version 1 structure. Use entries with label (the exact Drive name, including
 any extension), depth (0 for a workspace or its direct children, increasing by one per
 deeper level), and url (https://drive.google.com/drive/folders/<id> for folders or
-https://drive.google.com/file/d/<id>/view for documents). An entry may also contain a
+https://drive.google.com/file/d/<id>/view for documents, including native Google
+Workspace documents). Use these canonical Drive URLs rather than editor-specific URLs. An entry may also contain a
 text note.
 
-Place each entry below its verified parent, together with the rest of that parent's
-entries.
+List each workspace first, then its direct children at depth 0, followed by each
+child's descendants in hierarchy order. For deeper entries, use parent depth + 1.
+Do not treat identical names as duplicates when Drive IDs differ.
 
 Read the latest index before editing. Match entries by the Drive ID in their URL.
 
@@ -139,7 +141,8 @@ For regular originals, integrate the educational content without duplicates. Whe
 keepOriginal and alsoImportAsRegular are true, preserve the original unchanged and
 integrate its educational content as a separate operation.
 
-Verify every output and destination, then save and reread the structural index. Check
+Verify every output and destination, then save and reread the structural index and any updated keyword index. Check that keyword targets exist in the structural index and refer to verified
+visible items. Check
 that each visible output has exactly one entry by Drive ID with the verified name, link
 and hierarchy position. For retries, check existing outputs and reconcile the index
 before creating additional documents.

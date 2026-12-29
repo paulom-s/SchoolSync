@@ -1,6 +1,6 @@
 {
   "version": 1,
   "title": "SchoolSync — Keyword index",
-  "instructions": "Consult only to locate a concept when the document is unknown.\n\nEach entry has section (the concept or section name), description (text describing the concept), and url (a direct link to a folder or document).\n\nVerify the concept in the PDF before answering. Add only main concepts actually present when creating or updating courses.\nThis index is not exhaustive.",
+  "instructions": "Consult only to locate a concept when the document is unknown.\n\nEach entry has section (the concept or section name), description (text describing the concept), and url (a verified direct link to a folder or document). Use https://drive.google.com/drive/folders/<id> for folders and https://drive.google.com/file/d/<id>/view for documents, including native Google Workspace documents. Target visible items in the structural index.\n\nVerify the concept in the source document before answering. Add only main concepts actually present when creating or updating courses. Maintain links after moves and remove references to confirmed trashed or excluded items. Preserve unrelated entries.\n\nThis index is not exhaustive.",
   "entries": []
 }
