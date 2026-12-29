@@ -133,7 +133,7 @@ Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or no
 - Preview PDFs up to 200 MB, text and Markdown up to 5 MB as plain text, PNG, JPEG, GIF (first frame) and WebP up to 40 MB and 40 million preview pixels. Large JPEG frame headers allow downsampling before canvas allocation. Offer authorized external links on preview failure. Use Drive browser links on approved Google origins for unsupported files, including native Docs, Sheets and Slides. Only show download when canDownload and a supported webContentLink are available.
 
 ### Implementation priorities
-1. Validate the ChatGPT project workflow and scheduled processing.
+1. Validate the on-demand ChatGPT project workflow. Scheduled processing is optional and outside the stable-release requirements.
 2. Independent Google Cloud setup, real-Drive validation of initialization, imports, linking, workspaces, workspace conflict detection and account isolation; review licensing, privacy and Google API policies.
 3. Final security audit, including dependency advisories, Git history, credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
 
@@ -160,7 +160,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Unified Picker authorization after revocation validated, including mixed folder/file selection and partial or cancelled selection.
 - [ ] Review Cloud key restrictions and previously published identifiers before stable release.
 - [ ] Perform the final security audit: logs, token handling, dependency advisories, Git history, mutation safety and quota monitoring.
-- [ ] Validate configuration input, editing, reset and account isolation.
+- [ ] Validate configuration editing, reset and account isolation on real Drive.
 - [ ] Manually validate library initialization, interrupted setup, dynamic subjects and configuration portability.
 - [ ] Manually validate automatic and nested destinations, read-only rules, interrupted imports and preserved originals on Drive.
 - [ ] Validate the complete workflow on desktop and mobile with a second independent authorized account before deciding on stable release.
@@ -199,7 +199,7 @@ Existing course documents should be suitable for revision. AI assistant can gene
 
 ### Remaining (priority order)
 
-- [ ] Validate import processing in a dedicated ChatGPT project and scheduled processing.
+- [ ] Validate on-demand import processing in a dedicated ChatGPT project.
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, workspace conflict detection and account isolation on real Drive.

@@ -80,7 +80,7 @@ The public folder marker identifies a library, not an access-control boundary. S
 
 ### Remaining (priority order)
 
-- [ ] Validate import processing in a dedicated ChatGPT project and scheduled processing.
+- [ ] Validate on-demand import processing in a dedicated ChatGPT project.
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, workspace conflict detection and account isolation on real Drive.
