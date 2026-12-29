@@ -1,5 +1,5 @@
 SchoolSync — General instructions
-Version 1.7
+Version 1.8
 
 1. Role and safety
 
@@ -26,8 +26,7 @@ subject-specific exceptions.
 
 Use “Chap. NN - Title” for numbered chapters (two digits). Respect existing names and
 classification. Direct child folders of subjects that are not chapters or reserved
-folders may be treated as sub-subjects. Names beginning with __ are reserved; hidden
-folders are excluded from indexing, except .Ressources.
+folders may be treated as sub-subjects. Names beginning with __ are reserved.
 
 Do not create empty PDFs. By default maintain one course PDF and one exercise PDF per
 chapter, and a separate PDF per assessment. Use existing file names. Keep all system
@@ -38,7 +37,7 @@ English and double underscores, except import protocol files and folders,
 preferences.json, timetable.json and tasks.json.
 
 Workspace records are private application data. Never classify or index them as course
-documents. Keep __imports/import_config.json exclusively for destination rules. Only
+documents. Only
 edit workspace records when explicitly asked. Read the latest Drive version first,
 preserve unrelated fields and stable IDs, and stop on conflicts or unsupported formats.
 
@@ -79,8 +78,8 @@ link to a folder or document using the supported URL formats below). Preserve th
 existing index schema. Never invent file IDs or index entries.
 
 Maintain __index.json for visible folders and documents in the workspace hierarchy.
-Exclude internal and hidden files and folders (except .Ressources), planner data and queued
-originals. Include preserved originals once moved into the visible hierarchy.
+Exclude internal and hidden files and folders (except .Ressources), planner data
+and queued originals. Include preserved originals once moved into the visible hierarchy.
 
 Keep the version 1 structure. Use entries with label (the exact Drive name, including
 any extension), depth (0 for a workspace or its direct children, increasing by one per
@@ -102,8 +101,8 @@ workspace hierarchy, place the entry under its new parent and adjust its depth. 
 folder move, adjust its indexed descendants as well.
 
 Remove entries only when Drive confirms they are trashed or outside the indexed
-hierarchy. When a folder is confirmed trashed or moved outside that hierarchy, remove
-its indexed subtree.
+hierarchy. Remove the affected subtree for a folder, and reconcile corresponding
+keyword references.
 
 Preserve unrelated entries and existing notes, including entry notes. If a target is
 inaccessible or index edits conflict, report the issue and retain uncertain entries.
@@ -115,7 +114,7 @@ missing in a listing. Do not scan the library recursively.
 
 4. Imports
 
-Process only complete batches in SchoolSync/__imports/__pendings with valid
+Process only complete batches in __imports/__pendings relative to the linked root with valid
 current-format metadata.json containing createdAt and destination, without a status
 field. If upload-plan.json remains, leave the batch intact and report that recovery or
 verification is needed.
@@ -130,15 +129,14 @@ before processing. The site maintains __imports/import_config.json for future im
 do not edit it or reinterpret tickets with it.
 
 Use the ticket's file IDs and preservation flags. A batch can mix courses, exercises and
-assessments from different chapters. Identify the document type, chapter and date of each file
-from its contents and the existing destination structure. Follow the optional processing
+assessments from different chapters. Identify the document type, chapter and date
+from the contents and existing destination structure; never invent missing dates. Follow the optional processing
 comments within the verified destination. Ask if a classification or comment would
 require guessing or changing the destination.
 
 Use the ticket's SHA-256 hashes to identify regular originals. Preserved originals are
 marked keepOriginal: true; move them to the verified destination without conversion
-or changes to their bytes or Drive IDs. The site maintains the
-version 3 registry __imports/preserved_files.json; do not edit it during processing.
+or changes to their bytes or Drive IDs. The site maintains the version 3 registry __imports/preserved_files.json; do not edit it during processing.
 
 For regular originals, integrate the educational content without duplicates. When both
 keepOriginal and alsoImportAsRegular are true, preserve the original unchanged and
@@ -146,8 +144,9 @@ integrate its educational content as a separate operation.
 
 Verify every output and destination, then save and reread the structural index and
 any updated keyword index. Check that updated keyword targets exist in the structural
-index and refer to verified visible items. Check that each visible output has exactly one entry by Drive ID with the verified name, link
-and hierarchy position. For retries, check existing outputs and reconcile the index
+index and refer to verified visible items. Check that each visible output has exactly
+one entry by Drive ID with the verified name, link and hierarchy position. Limit
+verification to affected entries and preserve unrelated data. For retries, check existing outputs and reconcile the index
 before creating additional documents.
 
 Move a fully processed batch to the trash only after verifying these checks. Retain

@@ -16,7 +16,6 @@ follow the general instructions. Preserve useful diagrams and tables.
 
 Verify transcriptions, calculations, notation and coherence. Flag illegible passages and
 possible source errors; never silently correct them. Update the existing document where
-appropriate. Verify the final PDF and its destination, then update and verify its
-structural index entry by Drive ID as required by the general instructions. Update
-and verify the keyword index for new or changed courses using only concepts actually
-present in the source. Complete these checks before reporting success.
+appropriate. Verify the final PDF and its destination. Maintain and verify the affected structural
+and keyword index entries as specified in the general instructions before reporting
+success.
