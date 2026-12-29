@@ -1,5 +1,5 @@
 SchoolSync — General instructions
-Version 1.8
+Version 1.9
 
 1. Role and safety
 
@@ -37,27 +37,10 @@ English and double underscores, except import protocol files and folders,
 preferences.json, timetable.json and tasks.json.
 
 Workspace records are private application data. Never classify or index them as course
-documents. Only
-edit workspace records when explicitly asked. Read the latest Drive version first,
-preserve unrelated fields and stable IDs, and stop on conflicts or unsupported formats.
-
-- Global __system/preferences.json (version 2) stores theme (system, light or dark),
-  defaultWorkspaceId and defaultImportWorkspaceId (each a direct workspace folder ID or
-  null). Never use a default instead of the verified destination in an import ticket.
-- Each workspace has its own __system/preferences.json (version 2) with icons (subject
-  folder ID to emoji) and starred (an array of unique Drive IDs with name and folder
-  flag, stored as {id, name, folder} objects). The following two paths are also relative to that workspace.
-  Verify the workspace identity before accessing planner data. Ask when ambiguous. Never
-  mix entries from different workspaces.
-- __planner/timetable.json (version 1) stores referenceMonday (YYYY-MM-DD week A Monday
-  or null) and lessons. Each lesson has id, title, subjectId (Drive folder ID or null),
-  day (Monday 0 to Sunday 6), start and end (HH:mm), repeat (weekly, A or B), room and
-  notes. Alternating lessons require the reference Monday.
-- __planner/tasks.json (version 1) stores entries with id, title, subjectId (or null),
-  type (task, event or note), description, scheduled and deadline (separate YYYY-MM-DD
-  dates or null), completed (true only for finished tasks), createdAt and updatedAt (ISO
-  UTC timestamps with milliseconds). Preserve creation times. Use UUIDs for new entries
-  and lessons.
+documents. Edit them only when explicitly asked. Verify the workspace identity, read
+the latest Drive version, respect the current structure, preserve unrelated fields and
+stable IDs, and stop on conflicts or unsupported formats. Never mix workspaces or use
+a default preference instead of the verified destination in an import ticket.
 
 3. Reference documents and indexes
 
