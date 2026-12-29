@@ -1,5 +1,5 @@
 SchoolSync — General instructions
-Version 1.6
+Version 1.7
 
 1. Role and safety
 
@@ -75,19 +75,20 @@ formatting instructions. Report inaccessible or conflicting rules.
 Update the keyword index when courses change, using only concepts actually present;
 maintain references when paths change. Each keyword entry has section (the concept or
 section name), description (text describing the concept), and url (a verified direct
-link to a folder or document using the canonical Drive URL formats below). Preserve the existing index schema. Never invent file IDs
-or index entries.
+link to a folder or document using the supported URL formats below). Preserve the
+existing index schema. Never invent file IDs or index entries.
 
 Maintain __index.json for visible folders and documents in the workspace hierarchy.
-Exclude internal files, hidden folders (except .Ressources), planner data and queued
+Exclude internal and hidden files and folders (except .Ressources), planner data and queued
 originals. Include preserved originals once moved into the visible hierarchy.
 
 Keep the version 1 structure. Use entries with label (the exact Drive name, including
 any extension), depth (0 for a workspace or its direct children, increasing by one per
 deeper level), and url (https://drive.google.com/drive/folders/<id> for folders or
 https://drive.google.com/file/d/<id>/view for documents, including native Google
-Workspace documents). Use these canonical Drive URLs rather than editor-specific URLs. An entry may also contain a
-text note.
+Workspace documents). Standard direct HTTPS Google Docs, Sheets and Slides editor
+links and supported sharing parameters are also valid. Preserve existing valid links;
+verify the target ID and library membership. An entry may also contain a text note.
 
 List each workspace first, then its direct children at depth 0, followed by each
 child's descendants in hierarchy order. For deeper entries, use parent depth + 1.
@@ -116,7 +117,8 @@ missing in a listing. Do not scan the library recursively.
 
 Process only complete batches in SchoolSync/__imports/__pendings with valid
 current-format metadata.json containing createdAt and destination, without a status
-field. If upload-plan.json remains, report that recovery or verification is needed.
+field. If upload-plan.json remains, leave the batch intact and report that recovery or
+verification is needed.
 
 The ticket's authoritative destination is destination.level (id and name) and
 destination.path (ordered folder records with id and name, starting at the subject and
@@ -128,22 +130,23 @@ before processing. The site maintains __imports/import_config.json for future im
 do not edit it or reinterpret tickets with it.
 
 Use the ticket's file IDs and preservation flags. A batch can mix courses, exercises and
-assessments from different chapters. Identify the document type and chapter of each file
+assessments from different chapters. Identify the document type, chapter and date of each file
 from its contents and the existing destination structure. Follow the optional processing
 comments within the verified destination. Ask if a classification or comment would
 require guessing or changing the destination.
 
 Use the ticket's SHA-256 hashes to identify regular originals. Preserved originals are
-marked keepOriginal: true and retain their bytes and Drive IDs. The site maintains the
+marked keepOriginal: true; move them to the verified destination without conversion
+or changes to their bytes or Drive IDs. The site maintains the
 version 3 registry __imports/preserved_files.json; do not edit it during processing.
 
 For regular originals, integrate the educational content without duplicates. When both
 keepOriginal and alsoImportAsRegular are true, preserve the original unchanged and
 integrate its educational content as a separate operation.
 
-Verify every output and destination, then save and reread the structural index and any updated keyword index. Check that keyword targets exist in the structural index and refer to verified
-visible items. Check
-that each visible output has exactly one entry by Drive ID with the verified name, link
+Verify every output and destination, then save and reread the structural index and
+any updated keyword index. Check that updated keyword targets exist in the structural
+index and refer to verified visible items. Check that each visible output has exactly one entry by Drive ID with the verified name, link
 and hierarchy position. For retries, check existing outputs and reconcile the index
 before creating additional documents.
 
