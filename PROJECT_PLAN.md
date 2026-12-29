@@ -132,9 +132,9 @@ Each entry has `id`, `title` and `subjectId` as above, `type` (task, event or no
 - Preview PDFs up to 200 MB, text and Markdown up to 5 MB as plain text, PNG, JPEG, GIF (first frame) and WebP up to 40 MB and 40 million preview pixels. Large JPEG frame headers allow downsampling before canvas allocation. Offer authorized external links on preview failure. Use Drive browser links on approved Google origins for unsupported files, including native Docs, Sheets and Slides. Only show download when canDownload and a supported webContentLink are available.
 
 ### Implementation priorities
-1. AI import-processing shortcut (section 3).
-2. Final security audit and real-Drive validation, including initialization, current import formats, desktop/mobile and independent accounts. Review credential restrictions and replace or revoke the previously published Picker API key as appropriate.
-3. Validate the Google Cloud setup guide with an independent project, test the AI assistant skill and scheduled processing, and review licensing, privacy, Google API policies and stable release readiness.
+1. AI import-processing shortcut and validation of the assistant skill and scheduled processing.
+2. Independent Google Cloud setup, real-Drive validation of initialization, imports, linking, workspaces, conditional writes and account isolation; review licensing, privacy and Google API policies.
+3. Final security audit, including dependency advisories, Git history, credential restrictions and replacement or revocation of the previously published Picker API key as appropriate.
 
 ## Learning workflow
 Existing course documents should be suitable for revision. AI assistant can generate exercises, flashcards and revision support on demand. No dedicated flashcard, revision or progress-tracking folders are planned.
@@ -191,14 +191,14 @@ Existing course documents should be suitable for revision. AI assistant can gene
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
-- [x] Lightweight structural and keyword index search.
+- [x] Lightweight structural and keyword index search, manually validated on the owner's real Drive.
 
 ### Remaining (priority order)
 
+- [ ] AI import-processing shortcut.
+- [ ] Validate the AI assistant skill and scheduled import processing.
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] AI import-processing shortcut.
-- [ ] Validate the AI assistant skill and scheduled import processing.
-- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 - [ ] Review licensing, privacy information and Google API policies before stable release.
+- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.

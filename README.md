@@ -73,17 +73,17 @@ The public folder marker identifies a library, not an access-control boundary. S
 - [x] Both Google Cloud access modes and the SHA-256 file import fix manually validated.
 - [x] JSON configuration import and export manually validated.
 - [x] SchoolSync structure template and library initialization implemented.
-- [x] Lightweight structural and keyword index search.
+- [x] Lightweight structural and keyword index search, manually validated on the owner's real Drive.
 
 ### Remaining (priority order)
 
+- [ ] AI import-processing shortcut.
+- [ ] Validate the AI assistant skill and scheduled import processing.
 - [ ] Validate the setup guide on a second independent Google Cloud project.
 - [ ] Manual validation of initialization and current import formats.
 - [ ] Validate library linking and renamed roots, workspace setup, conditional writes and account isolation on real Drive.
-- [ ] AI import-processing shortcut.
-- [ ] Validate the AI assistant skill and scheduled import processing.
-- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 - [ ] Review licensing, privacy information and Google API policies before stable release.
+- [ ] Final security audit before stable release, including dependency advisories, Git history, key rotation and Cloud restrictions.
 
 
 ## 🧪 Beta testing
