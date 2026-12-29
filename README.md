@@ -9,6 +9,7 @@ A personal school library in Google Drive, with a browser-based document reader,
 ## ✨ Features
 
 - Browse school documents and preview PDFs, text and images.
+- Quickly access local favorites and recent files, customize the accent color and view Drive storage usage.
 - Search indexed document titles, subjects, chapters, keyword sections and descriptions with typo tolerance, including long plural forms. Search can open indexed Google Docs, Sheets and Slides. For existing files or manual Drive changes, ask the assistant to update the structural index for the affected files or folders, then use **Refresh workspace**.
 - Create a private library with your own school years and subjects.
 - Manage timetables, supported ICS calendars, tasks, events and notes.
@@ -36,7 +37,7 @@ Choose **Initialize SchoolSync** in Full access, enter your school year and subj
 
 Already have a current-format unmarked SchoolSync library? Choose **Link existing library** instead, select the existing folder and confirm. Do not initialize a duplicate. The folder must remain directly in My Drive; its display name may change after linking.
 
-Select a workspace to open **Recent files** and **Starred** from the sidebar. Favorites and the 20 most recent documents stay in this browser, scoped to the verified account, library and workspace. Use **Clear recent files list** to clear the selected workspace’s history. Browser storage is unencrypted. Choose one of six accent colors under **Settings**. Drive storage shows account usage at sign-in when available.
+Select a workspace to open **Recent files** and **Starred** from the sidebar. Favorites and the 20 most recent documents stay in this browser, scoped to the verified account, library and workspace. Favorites also work in Read-only mode and do not sync across devices. Clearing site data removes these local lists. Use **Clear recent files list** to clear the selected workspace’s history. Browser storage is unencrypted. Choose one of six accent colors under **Settings**. Drive storage shows account usage at sign-in when available.
 
 Select a workspace to use Timetable and Tasks. Use **Set up workspace** to authorize or create missing planner components. Set week A before adding alternating lessons. ICS import supports a documented subset of recurring lessons. Workspace saves check the Drive version before writing, verify the saved content and record the latest verified Drive version. Conflict detection is best-effort and non-atomic. Another device or Drive editor can still write between checks. Avoid editing the same workspace from multiple devices at once. Save errors identify the failed check without revealing Drive identifiers or file contents. If a save reports a conflict or cannot be confirmed, refresh the workspace before trying again.
 
